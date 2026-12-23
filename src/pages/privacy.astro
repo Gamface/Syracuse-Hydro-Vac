@@ -1,0 +1,160 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { SITE } from '@config/site';
+
+const legalName = SITE.legalName || '[LEGAL BUSINESS NAME]';
+const privacyEmail = SITE.privacyEmail || '[PRIVACY EMAIL]';
+const mailingAddress = SITE.mailingAddress || '[MAILING ADDRESS]';
+const effectiveDate = SITE.policyEffectiveDate || '[EFFECTIVE DATE]';
+const isDraft = !(
+  SITE.legalName &&
+  SITE.privacyEmail &&
+  SITE.mailingAddress &&
+  SITE.policyEffectiveDate
+);
+
+const breadcrumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'Privacy Policy', href: '/privacy/' },
+];
+---
+
+<BaseLayout
+  title="Privacy Policy & Text Message Terms | Syracuse Hydrovac"
+  description="How Syracuse Hydrovac collects, uses and shares dispatch request details, records calls, and sends text messages, and how to opt out."
+  canonicalPath="/privacy/"
+  breadcrumbs={breadcrumbs}
+  noindex={isDraft}
+>
+  <section class="section">
+    <div class="container container--narrow legal-copy">
+      {
+        isDraft && (
+          <p class="form-alert form-alert--dryrun" id="policy-draft-notice">
+            <strong>Draft, not in effect.</strong> Business details in [BRACKETS] still need to be
+            filled in.
+          </p>
+        )
+      }
+
+      <h1>Privacy Policy</h1>
+      <p>Effective {effectiveDate}</p>
+      <p>
+        {SITE.brandName} is run by {legalName} (“we,” “us”). We take requests for hydro excavation
+        work and connect them with independent hydrovac operators. We do not own or operate
+        hydrovac trucks. This policy covers {SITE.domain}, our dispatch phone line, and our text
+        messages.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li>
+          <strong>Dispatch requests:</strong> your name, company, phone number, email if you give
+          it, jobsite location, job details, 811 status, whether you agreed to text messages, and
+          the page of our site you came from.
+        </li>
+        <li>
+          <strong>Calls:</strong> your phone number, the time, length and outcome of the call, and
+          a recording if the call is answered.
+        </li>
+        <li><strong>Texts:</strong> your phone number and the messages you exchange with us.</li>
+        <li>
+          <strong>Technical data:</strong> companies that host our site and supply its fonts
+          (Google Fonts) receive your IP address and browser details when a page loads.
+        </li>
+      </ul>
+      <p>We do not currently use advertising or analytics cookies on this site.</p>
+
+      <h2>How we use it</h2>
+      <ul>
+        <li>To route your request to an operator and follow up on it</li>
+        <li>To return missed calls and answer your messages</li>
+        <li>To review call quality, resolve disputes, and keep business records</li>
+        <li>To prevent spam and misuse, and to meet legal obligations</li>
+      </ul>
+
+      <h2>Who we share it with</h2>
+      <ul>
+        <li>
+          <strong>The hydrovac operator handling your request.</strong> We send them your contact
+          and job details so they can call or email you about availability and pricing. We may also
+          share a call recording about your request. Operators may pay us to receive requests. They
+          are independent businesses with their own privacy practices.
+        </li>
+        <li>
+          <strong>Service providers</strong> that run our website, phone and text service,
+          automation, database, and email for us.
+        </li>
+        <li>
+          <strong>Others when required,</strong> such as to comply with the law, protect people or
+          property, or complete a sale of our business.
+        </li>
+      </ul>
+      <p>
+        We do not share your mobile number, text message consent, or opt-in data with third parties
+        or affiliates for their marketing or promotional purposes.
+      </p>
+
+      <h2 id="call-recording">Call recording</h2>
+      <p>
+        Calls to our dispatch line are recorded. You will hear a notice before your call is
+        connected. If you do not want to be recorded, hang up and use our
+        <a href="/dispatch/">online request form</a> instead.
+      </p>
+
+      <h2 id="text-messages">Text message terms</h2>
+      <ul>
+        <li>
+          <strong>What you get:</strong> if you tick the text message box on our request form,
+          {SITE.brandName} may text you about that request, such as questions about the job,
+          availability, and scheduling. We do not send marketing texts under this consent.
+        </li>
+        <li>
+          <strong>Missed calls:</strong> if you call us and we miss it, we may send one text in
+          reply asking about your job.
+        </li>
+        <li><strong>Frequency:</strong> varies by request. Message and data rates may apply.</li>
+        <li>
+          <strong>Opting out:</strong> reply STOP at any time to stop texts. Reply HELP for help, or
+          call <a href={SITE.phoneHref}>{SITE.phoneDisplay}</a>.
+        </li>
+        <li>
+          <strong>Your choice:</strong> agreeing to texts is never required to request or buy a
+          service. Your consent covers texts from {SITE.brandName} only.
+        </li>
+        <li>Mobile carriers are not liable for delayed or undelivered messages.</li>
+      </ul>
+
+      <h2>How long we keep it</h2>
+      <p>
+        We keep requests, call records, recordings, and messages for as long as we need them for
+        the purposes above. You can ask us to delete yours sooner.
+      </p>
+
+      <h2>Your choices</h2>
+      <p>
+        You can ask to see, correct, or delete the information we hold about you by contacting us
+        below. We may need to confirm who you are, and may keep what the law requires. If we have
+        already sent your request to an operator, contact them about the copy they hold.
+      </p>
+
+      <h2>Security and children</h2>
+      <p>
+        We take reasonable steps to protect your information, but no system is completely secure.
+        This site is for businesses and municipalities and is not directed to children under 13.
+      </p>
+
+      <h2>Changes and contact</h2>
+      <p>
+        If we change this policy, we will post the new version here with a new effective date.
+        Questions or requests:
+      </p>
+      <p>
+        {legalName}<br />
+        {mailingAddress}<br />
+        {privacyEmail}<br />
+        <a href={SITE.phoneHref}>{SITE.phoneDisplay}</a>
+      </p>
+    </div>
+  </section>
+</BaseLayout>

@@ -42,6 +42,8 @@ DEFINE FIELD IF NOT EXISTS target_mobilization    ON leads TYPE string
   ASSERT $value INSIDE ['emergency', 'next_48_hours', 'this_week', 'planning_bid'];
 DEFINE FIELD IF NOT EXISTS urgency_tier           ON leads TYPE string
   ASSERT $value INSIDE ['PRIORITY_A', 'PRIORITY_B'];
+-- Consent to texts from Syracuse Hydrovac only; created_at records when it was given
+DEFINE FIELD IF NOT EXISTS sms_consent            ON leads TYPE bool DEFAULT false;
 DEFINE FIELD IF NOT EXISTS assigned_operator      ON leads TYPE string DEFAULT 'unassigned_trial';
 DEFINE FIELD IF NOT EXISTS source_page            ON leads TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS status                 ON leads TYPE string DEFAULT 'new'

@@ -14,6 +14,7 @@ const EXPECTED_ROUTES = [
   '/substation-pole-holes-catch-basins/',
   '/pricing-faq/',
   '/dispatch/',
+  '/privacy/',
 ];
 
 test('Automation artifacts parse cleanly and align with blueprint schema', () => {
@@ -52,6 +53,7 @@ test('Automation artifacts parse cleanly and align with blueprint schema', () =>
     'truck_access',
     'target_mobilization',
     'urgency_tier',
+    'sms_consent',
     'assigned_operator',
     'source_page',
   ];
@@ -64,6 +66,7 @@ test('Automation artifacts parse cleanly and align with blueprint schema', () =>
     'utf8'
   );
   assert.match(twiml, /record="record-from-answer-dual"/);
+  assert.match(twiml, /<Say>[^<]*will be recorded[^<]*<\/Say>\s*<Dial/);
 });
 
 test('Built dist/ contains all 7 clean-URL pages, sitemap, robots.txt, and valid SEO/trailing-slash links', () => {
@@ -126,6 +129,12 @@ test('Built dist/ contains all 7 clean-URL pages, sitemap, robots.txt, and valid
       );
     }
   }
+
+  // Text consent must be optional and unticked
+  const dispatchHtml = fs.readFileSync(path.join(DIST, 'dispatch/index.html'), 'utf8');
+  const consentBox = dispatchHtml.match(/<input[^>]*id="sms_consent"[^>]*>/)?.[0];
+  assert.ok(consentBox, 'Missing SMS consent checkbox');
+  assert.doesNotMatch(consentBox, /\b(checked|required)\b/);
 
   // Verify FAQPage schema specifically exists on /pricing-faq/
   const faqHtml = fs.readFileSync(path.join(DIST, 'pricing-faq/index.html'), 'utf8');

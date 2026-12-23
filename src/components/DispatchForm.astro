@@ -230,7 +230,7 @@ import { SITE } from '@config/site';
             required
             autocomplete="tel"
           />
-          <span class="field__hint">Used for immediate crew availability text/call-back.</span>
+          <span class="field__hint">Used to call you back about crew availability.</span>
         </div>
 
         <div class="field">
@@ -246,6 +246,23 @@ import { SITE } from '@config/site';
             autocomplete="email"
           />
         </div>
+      </div>
+
+      <div class="field">
+        <label class="radio-tile" for="sms_consent">
+          <input type="checkbox" id="sms_consent" name="sms_consent" value="true" />
+          <span class="radio-tile__sub" style="margin-top: 0;">
+            <strong>Optional:</strong> I agree to receive text messages from {SITE.brandName} about
+            this request, such as job questions, availability, and scheduling, at the mobile number
+            above. Message frequency varies. Message and data rates may apply. Reply STOP to opt out
+            or HELP for help. Consent is not required to request or buy a service.
+          </span>
+        </label>
+        <span class="field__hint">
+          We send your request details to the operator handling your job. See our
+          <a href="/privacy/" target="_blank">Privacy Policy</a> and
+          <a href="/privacy/#text-messages" target="_blank">Text Message Terms</a>.
+        </span>
       </div>
 
       <div class="form-actions">
@@ -546,6 +563,7 @@ import { SITE } from '@config/site';
           winter_heated_water: winterEl?.value === 'true',
           truck_access: accessEl.value as TruckAccess,
           target_mobilization: mobEl.value as TargetMobilization,
+          sms_consent: (document.getElementById('sms_consent') as HTMLInputElement).checked,
           source_page: sourceInput?.value || '/dispatch/',
         },
         {

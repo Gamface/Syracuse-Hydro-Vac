@@ -80,3 +80,10 @@ test('the webhook fails only when no operator alert was sent', () => {
   assert.deepEqual(confirm('PRIORITY_B', email), { sms_sent: false, email_sent: true });
   assert.throws(() => confirm('PRIORITY_B', failed), /No operator alert/);
 });
+
+test('text consent is recorded only when explicitly given', () => {
+  const consent = (sms_consent) => runCode(dispatch, VALIDATE, [{ body: { ...body, sms_consent } }]).sms_consent;
+  assert.equal(consent(true), true);
+  assert.equal(consent(undefined), false);
+  assert.equal(consent('false'), false);
+});

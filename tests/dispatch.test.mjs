@@ -150,6 +150,7 @@ test('buildDispatchPayload produces exact blueprint JSON schema including source
     truck_access: 'road_shoulder',
     target_mobilization: 'next_48_hours',
     urgency_tier: 'PRIORITY_A',
+    sms_consent: false,
     assigned_operator: 'unassigned_trial',
     source_page: '/utility-potholing-daylighting/',
   });

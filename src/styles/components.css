@@ -1276,3 +1276,29 @@
 #dispatch-confirmation:focus {
   outline: none;
 }
+
+/* Privacy policy */
+.legal-copy h2 {
+  margin-top: 2rem;
+  margin-bottom: 0.6rem;
+  font-size: 1.35rem;
+  scroll-margin-top: 5.5rem;
+}
+
+.legal-copy p,
+.legal-copy ul {
+  margin-bottom: 0.9rem;
+}
+
+.legal-copy ul {
+  padding-left: 1.25rem;
+}
+
+.legal-copy li {
+  margin-bottom: 0.5rem;
+}
+
+/* The dispatch page shows only the call button */
+.mobile-action-bar .btn:only-child {
+  grid-column: 1 / -1;
+}

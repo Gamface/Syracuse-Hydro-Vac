@@ -39,6 +39,11 @@ export const SITE = {
   isPhonePlaceholder:
     rawPhoneDisplay.includes('XXX') || rawPhoneE164 === '+13150000000',
   webhookUrl: rawWebhookUrl,
+  // Shown on /privacy/, which stays a noindex draft until all four are set
+  legalName: import.meta.env.PUBLIC_LEGAL_BUSINESS_NAME?.trim() || '',
+  privacyEmail: import.meta.env.PUBLIC_PRIVACY_EMAIL?.trim() || '',
+  mailingAddress: import.meta.env.PUBLIC_MAILING_ADDRESS?.trim() || '',
+  policyEffectiveDate: import.meta.env.PUBLIC_POLICY_EFFECTIVE_DATE?.trim() || '',
   defaultAssignedOperator: rawAssignedOperator,
   serviceRegion: 'Syracuse, Onondaga County & Central NY (I-81 / I-90 Corridor)',
   digSafelyUrl: 'https://udigny.org/',
