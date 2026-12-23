@@ -6,7 +6,7 @@ This directory contains ready-to-import backend artifacts matching the exact JSO
 
 - `surrealdb/schema.surql` — `SCHEMAFULL` tables (`leads`, `operators`, `call_events`) in namespace `syracuse_hydrovac`, database `dispatch`. Includes `source_page` attribution on `leads`.
 - `surrealdb/seed.example.surql` — Default pre-trial operator intake record (`unassigned_trial`).
-- `n8n/hydrovac-dispatch-workflow.json` — Main lead intake webhook: validates payload, enforces Priority A vs. Priority B rules server-side, looks up the active exclusive operator in SurrealDB, persists the lead, and fires Priority A Twilio SMS alerts or Priority B quote-queue emails.
+- `n8n/hydrovac-dispatch-workflow.json` — Main lead intake webhook: validates payload, enforces Priority A vs. Priority B rules server-side, looks up the active exclusive operator in SurrealDB, persists the lead, and alerts the operator: Priority A leads go out by Twilio SMS plus a backup email, Priority B leads by email. If no alert can be sent, the webhook fails and the website asks the visitor to call.
 - `n8n/twilio-missed-call-workflow.json` — Twilio `<Dial action="...">` callback workflow that logs inbound calls to SurrealDB and sends the blueprint missed-call SMS text-back when `DialCallStatus` is `no-answer`, `busy`, or `failed`.
 - `twilio/voice-forward.twiml.xml` & `twilio/README.md` — Local `(315)` call forwarding + dual-channel recording configuration.
 

@@ -47,3 +47,36 @@ test('missed calls are texted back only when the caller has a number', () => {
   assert.equal(missed('+13155550123'), true);
   assert.equal(missed('anonymous'), false);
 });
+
+test('Priority A leads get an SMS and then the backup email', () => {
+  const next = (name, output = 0) => dispatch.connections[name].main[output].map((c) => c.node);
+  const SMS = 'Twilio SMS: Operator Priority A Alert';
+  const EMAIL = 'Email: Operator Lead Details';
+  assert.deepEqual(next('IF: Priority A?', 0), [SMS]);
+  assert.deepEqual(next('IF: Priority A?', 1), [EMAIL]);
+  assert.deepEqual(next(SMS), [EMAIL]);
+  for (const name of [SMS, EMAIL]) {
+    assert.equal(dispatch.nodes.find((n) => n.name === name).onError, 'continueRegularOutput');
+  }
+  const names = new Set(dispatch.nodes.map((n) => n.name));
+  for (const [from, { main }] of Object.entries(dispatch.connections)) {
+    for (const target of [from, ...main.flat().map((c) => c.node)]) assert.ok(names.has(target), target);
+  }
+});
+
+test('the webhook fails only when no operator alert was sent', () => {
+  const confirm = (urgency_tier, email, sms) =>
+    runCode(dispatch, 'Confirm Operator Alerted', [email], {
+      'Attach Active Operator Route': { urgency_tier, ticket_id: '#SYR-TEST' },
+      ...(sms && { 'Twilio SMS: Operator Priority A Alert': sms }),
+    });
+  const failed = { error: 'failed' };
+  const email = { messageId: '<1@test>' };
+  const sms = { sid: 'SM1' };
+  assert.deepEqual(confirm('PRIORITY_A', email, sms), { sms_sent: true, email_sent: true });
+  assert.deepEqual(confirm('PRIORITY_A', email, failed), { sms_sent: false, email_sent: true });
+  assert.deepEqual(confirm('PRIORITY_A', failed, sms), { sms_sent: true, email_sent: false });
+  assert.throws(() => confirm('PRIORITY_A', failed, failed), /No operator alert/);
+  assert.deepEqual(confirm('PRIORITY_B', email), { sms_sent: false, email_sent: true });
+  assert.throws(() => confirm('PRIORITY_B', failed), /No operator alert/);
+});

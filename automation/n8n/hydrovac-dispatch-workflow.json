@@ -117,6 +117,7 @@
       },
       "id": "node-twilio-priority-a",
       "name": "Twilio SMS: Operator Priority A Alert",
+      "onError": "continueRegularOutput",
       "type": "n8n-nodes-base.twilio",
       "typeVersion": 1,
       "position": [1680, 180]
@@ -129,11 +130,22 @@
         "emailFormat": "text",
         "text": "={{ 'Ticket: ' + $('Attach Active Operator Route').first().json.ticket_id + '\\nUrgency: ' + $('Attach Active Operator Route').first().json.urgency_tier + '\\nSource Page: ' + $('Attach Active Operator Route').first().json.source_page + '\\nContact: ' + $('Attach Active Operator Route').first().json.contact_name + ' (' + $('Attach Active Operator Route').first().json.company + ')\\nPhone: ' + $('Attach Active Operator Route').first().json.phone + '\\nEmail: ' + $('Attach Active Operator Route').first().json.email + '\\nJobsite: ' + $('Attach Active Operator Route').first().json.jobsite_address + ' (ZIP ' + $('Attach Active Operator Route').first().json.jobsite_zip + ')\\nScope: ' + $('Attach Active Operator Route').first().json.service_scope + '\\nEstimated Scope/Depth: ' + $('Attach Active Operator Route').first().json.estimated_holes_or_lf + '\\nTarget Mobilization: ' + $('Attach Active Operator Route').first().json.target_mobilization + '\\nDig Safely 811: ' + $('Attach Active Operator Route').first().json.dig_safely_811_status + '\\nTruck Access: ' + $('Attach Active Operator Route').first().json.truck_access + '\\nWinter Heated Water: ' + ($('Attach Active Operator Route').first().json.winter_heated_water ? 'Yes' : 'No') }}"
       },
-      "id": "node-email-priority-b",
-      "name": "Email: Operator Standard Quote Queue",
+      "id": "node-email-lead",
+      "name": "Email: Operator Lead Details",
+      "onError": "continueRegularOutput",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [1680, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Both alert nodes continue on failure, so confirm that at least one was accepted for sending.\n// Twilio returns a sid and SMTP returns a messageId on success.\nconst lead = $('Attach Active Operator Route').first().json;\nconst emailSent = Boolean($input.first().json.messageId);\nconst smsSent =\n  lead.urgency_tier === 'PRIORITY_A' &&\n  Boolean($('Twilio SMS: Operator Priority A Alert').first().json.sid);\n\nif (!emailSent && !smsSent) {\n  // Fails the webhook, so the website asks the visitor to call instead\n  throw new Error(`No operator alert was sent for lead ${lead.ticket_id}`);\n}\n\nreturn [{ json: { sms_sent: smsSent, email_sent: emailSent } }];"
+      },
+      "id": "node-confirm-alert",
+      "name": "Confirm Operator Alerted",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1960, 300]
     },
     {
       "parameters": {
@@ -144,7 +156,7 @@
       "name": "Respond to Webhook",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1960, 300]
+      "position": [2220, 300]
     }
   ],
   "connections": {
@@ -166,13 +178,16 @@
     "IF: Priority A?": {
       "main": [
         [{ "node": "Twilio SMS: Operator Priority A Alert", "type": "main", "index": 0 }],
-        [{ "node": "Email: Operator Standard Quote Queue", "type": "main", "index": 0 }]
+        [{ "node": "Email: Operator Lead Details", "type": "main", "index": 0 }]
       ]
     },
     "Twilio SMS: Operator Priority A Alert": {
-      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Email: Operator Lead Details", "type": "main", "index": 0 }]]
     },
-    "Email: Operator Standard Quote Queue": {
+    "Email: Operator Lead Details": {
+      "main": [[{ "node": "Confirm Operator Alerted", "type": "main", "index": 0 }]]
+    },
+    "Confirm Operator Alerted": {
       "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
     }
   },
