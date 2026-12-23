@@ -18,7 +18,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json.body ?? $input.first().json;\n\n// Reject honeypot spam silently\nif (raw._hp && String(raw._hp).trim().length > 0) {\n  throw new Error('Spam submission rejected');\n}\n\nconst required = ['contact_name', 'company', 'phone', 'jobsite_zip', 'service_scope', 'target_mobilization', 'dig_safely_811_status'];\nfor (const key of required) {\n  if (!raw[key] || String(raw[key]).trim() === '') {\n    throw new Error(`Missing required field: ${key}`);\n  }\n}\n\nconst digits = String(raw.phone).replace(/\\D/g, '');\nconst phone = digits.length === 10 ? `+1${digits}` : (digits.length === 11 && digits.startsWith('1') ? `+${digits}` : String(raw.phone).trim());\n\nconst highRiskPattern = /\\b(substation|switchyard|energized|high[- ]?voltage|gas\\s*main|high[- ]?pressure|fiber|trunk\\s*line|live\\s*line)\\b/i;\nconst isPriorityA =\n  raw.target_mobilization === 'emergency' ||\n  raw.target_mobilization === 'next_48_hours' ||\n  raw.dig_safely_811_status === 'ticket_active' ||\n  raw.service_scope === 'substation_pole_holes' ||\n  raw.service_scope === 'emergency_utility_break' ||\n  highRiskPattern.test(String(raw.estimated_holes_or_lf || ''));\n\nconst urgency_tier = isPriorityA ? 'PRIORITY_A' : 'PRIORITY_B';\nconst ticket_id = `#SYR-${Math.floor(1000 + Math.random() * 9000)}`;\n\nreturn [{\n  json: {\n    ticket_id,\n    source_domain: String(raw.source_domain || 'syracusehydrovac.com').trim(),\n    lead_type: 'hydrovac_dispatch',\n    contact_name: String(raw.contact_name).trim(),\n    company: String(raw.company).trim(),\n    phone,\n    email: String(raw.email || '').trim(),\n    jobsite_address: String(raw.jobsite_address || raw.jobsite_zip).trim(),\n    jobsite_zip: String(raw.jobsite_zip).trim(),\n    dig_safely_811_status: raw.dig_safely_811_status,\n    service_scope: raw.service_scope,\n    estimated_holes_or_lf: String(raw.estimated_holes_or_lf || '').trim(),\n    winter_heated_water: Boolean(raw.winter_heated_water),\n    truck_access: raw.truck_access || 'road_shoulder',\n    target_mobilization: raw.target_mobilization,\n    urgency_tier,\n    assigned_operator: String(raw.assigned_operator || 'unassigned_trial').trim(),\n    source_page: raw.source_page ? String(raw.source_page).trim() : '/dispatch/'\n  }\n}];"
+        "jsCode": "const raw = $input.first().json.body ?? $input.first().json;\n\n// Reject honeypot spam silently\nif (raw._hp && String(raw._hp).trim().length > 0) {\n  throw new Error('Spam submission rejected');\n}\n\nconst required = ['contact_name', 'company', 'phone', 'jobsite_zip', 'service_scope', 'target_mobilization', 'dig_safely_811_status'];\nfor (const key of required) {\n  if (!raw[key] || String(raw[key]).trim() === '') {\n    throw new Error(`Missing required field: ${key}`);\n  }\n}\n\nconst digits = String(raw.phone).replace(/\\D/g, '');\nconst phone = digits.length === 10 ? `+1${digits}` : (digits.length === 11 && digits.startsWith('1') ? `+${digits}` : '');\nif (!phone) {\n  throw new Error('Invalid US phone number');\n}\n\nconst highRiskPattern = /\\b(substation|switchyard|energized|high[- ]?voltage|gas\\s*main|high[- ]?pressure|fiber|trunk\\s*line|live\\s*line)\\b/i;\nconst isPriorityA =\n  raw.target_mobilization === 'emergency' ||\n  raw.target_mobilization === 'next_48_hours' ||\n  raw.dig_safely_811_status === 'ticket_active' ||\n  raw.service_scope === 'substation_pole_holes' ||\n  raw.service_scope === 'emergency_utility_break' ||\n  highRiskPattern.test(String(raw.estimated_holes_or_lf || ''));\n\nconst urgency_tier = isPriorityA ? 'PRIORITY_A' : 'PRIORITY_B';\n// Time-based so IDs do not collide on the UNIQUE ticket_id index\nconst ticket_id = `#SYR-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase().padStart(2, '0')}`;\n\nreturn [{\n  json: {\n    ticket_id,\n    source_domain: String(raw.source_domain || 'syracusehydrovac.com').trim(),\n    lead_type: 'hydrovac_dispatch',\n    contact_name: String(raw.contact_name).trim(),\n    company: String(raw.company).trim(),\n    phone,\n    email: String(raw.email || '').trim(),\n    jobsite_address: String(raw.jobsite_address || raw.jobsite_zip).trim(),\n    jobsite_zip: String(raw.jobsite_zip).trim(),\n    dig_safely_811_status: raw.dig_safely_811_status,\n    service_scope: raw.service_scope,\n    estimated_holes_or_lf: String(raw.estimated_holes_or_lf || '').trim(),\n    winter_heated_water: Boolean(raw.winter_heated_water),\n    truck_access: raw.truck_access || 'road_shoulder',\n    target_mobilization: raw.target_mobilization,\n    urgency_tier,\n    assigned_operator: String(raw.assigned_operator || 'unassigned_trial').trim(),\n    source_page: raw.source_page ? String(raw.source_page).trim() : '/dispatch/'\n  }\n}];"
       },
       "id": "node-validate-classify",
       "name": "Validate & Classify Lead",
@@ -47,13 +47,14 @@
       },
       "id": "node-surreal-operator",
       "name": "SurrealDB: Lookup Active Operator",
+      "onError": "continueRegularOutput",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [700, 300]
     },
     {
       "parameters": {
-        "jsCode": "const lead = $('Validate & Classify Lead').first().json;\nconst opQuery = $input.first().json;\nconst activeOp = Array.isArray(opQuery) && opQuery[0]?.result?.[0] ? opQuery[0].result[0] : null;\n\nconst assigned_operator = activeOp?.slug || lead.assigned_operator || 'unassigned_trial';\nconst operator_phone = activeOp?.dispatch_phone || $env.FALLBACK_OPERATOR_PHONE || '+13150000000';\nconst operator_email = activeOp?.dispatch_email || $env.FALLBACK_OPERATOR_EMAIL || 'dispatch@syracusehydrovac.com';\n\nreturn [{\n  json: {\n    ...lead,\n    assigned_operator,\n    operator_phone,\n    operator_email\n  }\n}];"
+        "jsCode": "const lead = $('Validate & Classify Lead').first().json;\n// The HTTP Request node splits SurrealDB's top-level array into one item per statement\nconst statements = $input.all().flatMap((item) => item.json);\nconst activeOp = statements.find((s) => Array.isArray(s?.result) && s.result[0])?.result[0] ?? null;\n\nconst assigned_operator = activeOp?.slug || lead.assigned_operator || 'unassigned_trial';\nconst operator_phone = activeOp?.dispatch_phone || $env.FALLBACK_OPERATOR_PHONE || '+13150000000';\nconst operator_email = activeOp?.dispatch_email || $env.FALLBACK_OPERATOR_EMAIL || 'dispatch@syracusehydrovac.com';\n\nreturn [{\n  json: {\n    ...lead,\n    assigned_operator,\n    operator_phone,\n    operator_email\n  }\n}];"
       },
       "id": "node-merge-operator",
       "name": "Attach Active Operator Route",
@@ -82,6 +83,7 @@
       },
       "id": "node-surreal-insert",
       "name": "SurrealDB: Insert Lead",
+      "onError": "continueRegularOutput",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [1180, 300]
@@ -89,13 +91,16 @@
     {
       "parameters": {
         "conditions": {
-          "string": [
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
             {
-              "value1": "={{ $('Attach Active Operator Route').first().json.urgency_tier }}",
-              "operation": "equal",
-              "value2": "PRIORITY_A"
+              "id": "condition-1",
+              "leftValue": "={{ $('Attach Active Operator Route').first().json.urgency_tier }}",
+              "rightValue": "PRIORITY_A",
+              "operator": { "type": "string", "operation": "equals" }
             }
-          ]
+          ],
+          "combinator": "and"
         }
       },
       "id": "node-if-priority-a",
@@ -121,6 +126,7 @@
         "fromEmail": "={{ $env.SMTP_FROM_EMAIL || 'dispatch@syracusehydrovac.com' }}",
         "toEmail": "={{ $('Attach Active Operator Route').first().json.operator_email }}",
         "subject": "={{ '[' + $('Attach Active Operator Route').first().json.urgency_tier + '] Syracuse Hydrovac Lead ' + $('Attach Active Operator Route').first().json.ticket_id + ' — ZIP ' + $('Attach Active Operator Route').first().json.jobsite_zip }}",
+        "emailFormat": "text",
         "text": "={{ 'Ticket: ' + $('Attach Active Operator Route').first().json.ticket_id + '\\nUrgency: ' + $('Attach Active Operator Route').first().json.urgency_tier + '\\nSource Page: ' + $('Attach Active Operator Route').first().json.source_page + '\\nContact: ' + $('Attach Active Operator Route').first().json.contact_name + ' (' + $('Attach Active Operator Route').first().json.company + ')\\nPhone: ' + $('Attach Active Operator Route').first().json.phone + '\\nEmail: ' + $('Attach Active Operator Route').first().json.email + '\\nJobsite: ' + $('Attach Active Operator Route').first().json.jobsite_address + ' (ZIP ' + $('Attach Active Operator Route').first().json.jobsite_zip + ')\\nScope: ' + $('Attach Active Operator Route').first().json.service_scope + '\\nEstimated Scope/Depth: ' + $('Attach Active Operator Route').first().json.estimated_holes_or_lf + '\\nTarget Mobilization: ' + $('Attach Active Operator Route').first().json.target_mobilization + '\\nDig Safely 811: ' + $('Attach Active Operator Route').first().json.dig_safely_811_status + '\\nTruck Access: ' + $('Attach Active Operator Route').first().json.truck_access + '\\nWinter Heated Water: ' + ($('Attach Active Operator Route').first().json.winter_heated_water ? 'Yes' : 'No') }}"
       },
       "id": "node-email-priority-b",

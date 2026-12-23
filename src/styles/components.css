@@ -1260,3 +1260,19 @@
   font-size: 0.82rem;
   color: var(--slate-400);
 }
+
+/* Dispatch form: clear the sticky header when scrolled to, and let the grid item shrink on phones */
+#dispatch-form-root {
+  min-width: 0;
+  scroll-margin-top: 5.5rem;
+}
+
+#dispatch-error-banner {
+  scroll-margin-top: 5.5rem;
+}
+
+#dispatch-step-1:focus,
+#dispatch-step-2:focus,
+#dispatch-confirmation:focus {
+  outline: none;
+}

@@ -14,7 +14,12 @@ const dispatchHref = buildDispatchHref({ from: normalizedPath });
   <a href={SITE.phoneHref} class="btn btn--secondary-dark" id="mobile-bar-call">
     Call / Text 315
   </a>
-  <a href={dispatchHref} class="btn btn--primary" id="mobile-bar-dispatch">
-    Request Truck &rarr;
-  </a>
+  {
+    /* On /dispatch/ this link would reload the page and wipe the form */
+    normalizedPath !== '/dispatch/' && (
+      <a href={dispatchHref} class="btn btn--primary" id="mobile-bar-dispatch">
+        Request Truck &rarr;
+      </a>
+    )
+  }
 </div>

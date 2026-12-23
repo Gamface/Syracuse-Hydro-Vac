@@ -35,10 +35,10 @@ import { SITE } from '@config/site';
     <input type="hidden" id="source_page" name="source_page" value="/dispatch/" />
 
     <!-- STEP 1: Jobsite & Scope -->
-    <div id="dispatch-step-1" class="form-grid">
+    <div id="dispatch-step-1" class="form-grid" tabindex="-1">
       <div class="field">
         <label class="field__label" for="jobsite_location">
-          Jobsite Address or ZIP Code <span class="field__req">*</span>
+          Jobsite ZIP Code or Address with ZIP <span class="field__req">*</span>
         </label>
         <input
           type="text"
@@ -140,7 +140,7 @@ import { SITE } from '@config/site';
     </div>
 
     <!-- STEP 2: Access, Specs & Contact -->
-    <div id="dispatch-step-2" class="form-grid" hidden>
+    <div id="dispatch-step-2" class="form-grid" tabindex="-1" hidden>
       <div class="field">
         <label class="field__label" for="estimated_holes_or_lf">
           Estimated Scope / Depth
@@ -260,7 +260,7 @@ import { SITE } from '@config/site';
   </form>
 
   <!-- Confirmation State (Live OR Dry-Run Preview Mode) -->
-  <div id="dispatch-confirmation" hidden>
+  <div id="dispatch-confirmation" tabindex="-1" hidden>
     <div class="ticket-banner">
       <div>
         <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--slate-300);">
@@ -295,10 +295,12 @@ import { SITE } from '@config/site';
 <script>
   import {
     buildDispatchPayload,
+    extractZipCode,
     generateDryRunLeadId,
     isValidServiceScope,
     normalizeUsPhone,
     sanitizeSourcePage,
+    sanitizeTicketId,
     type DigSafelyStatus,
     type ServiceScope,
     type TargetMobilization,
@@ -335,6 +337,12 @@ import { SITE } from '@config/site';
       errorBanner.hidden = true;
     };
 
+    // Bring the newly shown panel into view and move keyboard/screen-reader focus to it
+    const revealPanel = (panel: HTMLElement) => {
+      root.scrollIntoView({ block: 'start' });
+      panel.focus({ preventScroll: true });
+    };
+
     const setStep = (step: 1 | 2) => {
       clearError();
       if (step === 1) {
@@ -348,6 +356,7 @@ import { SITE } from '@config/site';
         ind1.dataset.state = 'done';
         ind2.dataset.state = 'active';
       }
+      revealPanel(step === 1 ? step1El : step2El);
     };
 
     // Hydrate attribution (source_page) and query pre-selection (?scope= & ?winter=1)
@@ -396,9 +405,9 @@ import { SITE } from '@config/site';
       const mobEl = document.getElementById('target_mobilization') as HTMLSelectElement;
       const digEl = document.getElementById('dig_safely_811_status') as HTMLSelectElement;
 
-      if (!locationEl.value.trim()) {
+      if (!extractZipCode(locationEl.value)) {
         locationEl.focus();
-        showError('Please enter your jobsite address or 5-digit ZIP code.');
+        showError('Please include the 5-digit ZIP code for your jobsite.');
         return false;
       }
       if (!scopeEl) {
@@ -436,6 +445,7 @@ import { SITE } from '@config/site';
       confirmationEl.hidden = false;
       ind1.dataset.state = 'done';
       ind2.dataset.state = 'done';
+      revealPanel(confirmationEl);
 
       const ticketEl = document.getElementById('confirm-ticket-id');
       const badgeEl = document.getElementById('confirm-tier-badge');
@@ -453,8 +463,8 @@ import { SITE } from '@config/site';
         msgBox.className = `form-alert ${opts.isDryRun ? 'form-alert--dryrun' : 'form-alert--success'}`;
         msgBox.innerHTML =
           opts.urgencyTier === 'PRIORITY_A'
-            ? `<strong>Priority A Dispatch Logged (${opts.ticketId}).</strong> High-urgency and active-811 requests route for immediate operator SMS &amp; call-back. For live site emergencies, call or text <strong>${phoneDisplay}</strong> directly.`
-            : `<strong>Standard Quote Queue Logged (${opts.ticketId}).</strong> Your jobsite specs have been queued for Central NY operator review and availability confirmation.`;
+            ? `<strong>Priority A Dispatch Logged.</strong> High-urgency and active-811 requests route for immediate operator SMS &amp; call-back. For live site emergencies, call or text <strong>${phoneDisplay}</strong> directly.`
+            : `<strong>Standard Quote Queue Logged.</strong> Your jobsite specs have been queued for Central NY operator review and availability confirmation.`;
       }
 
       if (dryRunPanel && payloadPre) {
@@ -471,8 +481,15 @@ import { SITE } from '@config/site';
       event.preventDefault();
       clearError();
 
+      // Pressing Enter in a step 1 field submits the form; treat it as "Continue"
+      if (step2El.hidden) {
+        if (validateStep1()) setStep(2);
+        return;
+      }
+
       if (!validateStep1()) {
         setStep(1);
+        validateStep1(); // setStep clears the banner, so show the error again
         return;
       }
 
@@ -510,6 +527,11 @@ import { SITE } from '@config/site';
         showError('Please enter a valid 10-digit US mobile phone number.');
         return;
       }
+      if (emailEl.value.trim() && !emailEl.checkValidity()) {
+        emailEl.focus();
+        showError('Please check your email address, or leave it blank.');
+        return;
+      }
 
       const payload = buildDispatchPayload(
         {
@@ -532,6 +554,15 @@ import { SITE } from '@config/site';
         }
       );
 
+      // Never show a visitor on the real domain a fake confirmation
+      const isLiveDomain = window.location.hostname.replace(/^www\./, '') === sourceDomain;
+      if (!webhookUrl && isLiveDomain) {
+        showError(
+          `Online dispatch is not available right now. Please call or text ${phoneDisplay} directly.`
+        );
+        return;
+      }
+
       if (!webhookUrl) {
         const dryRunTicket = generateDryRunLeadId();
         renderConfirmation({
@@ -553,6 +584,7 @@ import { SITE } from '@config/site';
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(20000),
         });
 
         if (!res.ok) {
@@ -567,7 +599,7 @@ import { SITE } from '@config/site';
         }
 
         renderConfirmation({
-          ticketId: responseData.lead_id || generateDryRunLeadId().replace('TEST', 'LIVE'),
+          ticketId: sanitizeTicketId(responseData.lead_id) || 'Request received',
           urgencyTier: responseData.urgency_tier || payload.urgency_tier,
           isDryRun: false,
           payload: payload as unknown as Record<string, unknown>,
