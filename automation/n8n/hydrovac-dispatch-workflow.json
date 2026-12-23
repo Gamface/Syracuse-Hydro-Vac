@@ -1,0 +1,176 @@
+{
+  "name": "Syracuse Hydrovac — Fast Dispatch Lead Router (n8n + SurrealDB + Twilio)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "syracuse-hydrovac-dispatch",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://syracusehydrovac.com"
+        }
+      },
+      "id": "node-webhook-dispatch",
+      "name": "Webhook: Dispatch Form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.body ?? $input.first().json;\n\n// Reject honeypot spam silently\nif (raw._hp && String(raw._hp).trim().length > 0) {\n  throw new Error('Spam submission rejected');\n}\n\nconst required = ['contact_name', 'company', 'phone', 'jobsite_zip', 'service_scope', 'target_mobilization', 'dig_safely_811_status'];\nfor (const key of required) {\n  if (!raw[key] || String(raw[key]).trim() === '') {\n    throw new Error(`Missing required field: ${key}`);\n  }\n}\n\nconst digits = String(raw.phone).replace(/\\D/g, '');\nconst phone = digits.length === 10 ? `+1${digits}` : (digits.length === 11 && digits.startsWith('1') ? `+${digits}` : String(raw.phone).trim());\n\nconst highRiskPattern = /\\b(substation|switchyard|energized|high[- ]?voltage|gas\\s*main|high[- ]?pressure|fiber|trunk\\s*line|live\\s*line)\\b/i;\nconst isPriorityA =\n  raw.target_mobilization === 'emergency' ||\n  raw.target_mobilization === 'next_48_hours' ||\n  raw.dig_safely_811_status === 'ticket_active' ||\n  raw.service_scope === 'substation_pole_holes' ||\n  raw.service_scope === 'emergency_utility_break' ||\n  highRiskPattern.test(String(raw.estimated_holes_or_lf || ''));\n\nconst urgency_tier = isPriorityA ? 'PRIORITY_A' : 'PRIORITY_B';\nconst ticket_id = `#SYR-${Math.floor(1000 + Math.random() * 9000)}`;\n\nreturn [{\n  json: {\n    ticket_id,\n    source_domain: String(raw.source_domain || 'syracusehydrovac.com').trim(),\n    lead_type: 'hydrovac_dispatch',\n    contact_name: String(raw.contact_name).trim(),\n    company: String(raw.company).trim(),\n    phone,\n    email: String(raw.email || '').trim(),\n    jobsite_address: String(raw.jobsite_address || raw.jobsite_zip).trim(),\n    jobsite_zip: String(raw.jobsite_zip).trim(),\n    dig_safely_811_status: raw.dig_safely_811_status,\n    service_scope: raw.service_scope,\n    estimated_holes_or_lf: String(raw.estimated_holes_or_lf || '').trim(),\n    winter_heated_water: Boolean(raw.winter_heated_water),\n    truck_access: raw.truck_access || 'road_shoulder',\n    target_mobilization: raw.target_mobilization,\n    urgency_tier,\n    assigned_operator: String(raw.assigned_operator || 'unassigned_trial').trim(),\n    source_page: raw.source_page ? String(raw.source_page).trim() : '/dispatch/'\n  }\n}];"
+      },
+      "id": "node-validate-classify",
+      "name": "Validate & Classify Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SURREALDB_URL + '/sql' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "surreal-ns", "value": "syracuse_hydrovac" },
+            { "name": "surreal-db", "value": "dispatch" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "SELECT * FROM operators WHERE active = true LIMIT 1;"
+      },
+      "id": "node-surreal-operator",
+      "name": "SurrealDB: Lookup Active Operator",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('Validate & Classify Lead').first().json;\nconst opQuery = $input.first().json;\nconst activeOp = Array.isArray(opQuery) && opQuery[0]?.result?.[0] ? opQuery[0].result[0] : null;\n\nconst assigned_operator = activeOp?.slug || lead.assigned_operator || 'unassigned_trial';\nconst operator_phone = activeOp?.dispatch_phone || $env.FALLBACK_OPERATOR_PHONE || '+13150000000';\nconst operator_email = activeOp?.dispatch_email || $env.FALLBACK_OPERATOR_EMAIL || 'dispatch@syracusehydrovac.com';\n\nreturn [{\n  json: {\n    ...lead,\n    assigned_operator,\n    operator_phone,\n    operator_email\n  }\n}];"
+      },
+      "id": "node-merge-operator",
+      "name": "Attach Active Operator Route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SURREALDB_URL + '/sql' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "surreal-ns", "value": "syracuse_hydrovac" },
+            { "name": "surreal-db", "value": "dispatch" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ 'CREATE leads CONTENT ' + JSON.stringify({ ticket_id: $json.ticket_id, source_domain: $json.source_domain, lead_type: $json.lead_type, contact_name: $json.contact_name, company: $json.company, phone: $json.phone, email: $json.email, jobsite_address: $json.jobsite_address, jobsite_zip: $json.jobsite_zip, dig_safely_811_status: $json.dig_safely_811_status, service_scope: $json.service_scope, estimated_holes_or_lf: $json.estimated_holes_or_lf, winter_heated_water: $json.winter_heated_water, truck_access: $json.truck_access, target_mobilization: $json.target_mobilization, urgency_tier: $json.urgency_tier, assigned_operator: $json.assigned_operator, source_page: $json.source_page, status: 'routed' }) + ';' }}"
+      },
+      "id": "node-surreal-insert",
+      "name": "SurrealDB: Insert Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $('Attach Active Operator Route').first().json.urgency_tier }}",
+              "operation": "equal",
+              "value2": "PRIORITY_A"
+            }
+          ]
+        }
+      },
+      "id": "node-if-priority-a",
+      "name": "IF: Priority A?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1420, 300]
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $('Attach Active Operator Route').first().json.operator_phone }}",
+        "message": "={{ '[PRIORITY A HYDROVAC LEAD ' + $('Attach Active Operator Route').first().json.ticket_id + '] ' + $('Attach Active Operator Route').first().json.service_scope + ' | ZIP ' + $('Attach Active Operator Route').first().json.jobsite_zip + ' | Mob: ' + $('Attach Active Operator Route').first().json.target_mobilization + ' | 811: ' + $('Attach Active Operator Route').first().json.dig_safely_811_status + ' | Heated: ' + ($('Attach Active Operator Route').first().json.winter_heated_water ? 'YES' : 'NO') + ' | ' + $('Attach Active Operator Route').first().json.contact_name + ' (' + $('Attach Active Operator Route').first().json.company + ') ' + $('Attach Active Operator Route').first().json.phone + ' | Page: ' + $('Attach Active Operator Route').first().json.source_page }}"
+      },
+      "id": "node-twilio-priority-a",
+      "name": "Twilio SMS: Operator Priority A Alert",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [1680, 180]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.SMTP_FROM_EMAIL || 'dispatch@syracusehydrovac.com' }}",
+        "toEmail": "={{ $('Attach Active Operator Route').first().json.operator_email }}",
+        "subject": "={{ '[' + $('Attach Active Operator Route').first().json.urgency_tier + '] Syracuse Hydrovac Lead ' + $('Attach Active Operator Route').first().json.ticket_id + ' — ZIP ' + $('Attach Active Operator Route').first().json.jobsite_zip }}",
+        "text": "={{ 'Ticket: ' + $('Attach Active Operator Route').first().json.ticket_id + '\\nUrgency: ' + $('Attach Active Operator Route').first().json.urgency_tier + '\\nSource Page: ' + $('Attach Active Operator Route').first().json.source_page + '\\nContact: ' + $('Attach Active Operator Route').first().json.contact_name + ' (' + $('Attach Active Operator Route').first().json.company + ')\\nPhone: ' + $('Attach Active Operator Route').first().json.phone + '\\nEmail: ' + $('Attach Active Operator Route').first().json.email + '\\nJobsite: ' + $('Attach Active Operator Route').first().json.jobsite_address + ' (ZIP ' + $('Attach Active Operator Route').first().json.jobsite_zip + ')\\nScope: ' + $('Attach Active Operator Route').first().json.service_scope + '\\nEstimated Scope/Depth: ' + $('Attach Active Operator Route').first().json.estimated_holes_or_lf + '\\nTarget Mobilization: ' + $('Attach Active Operator Route').first().json.target_mobilization + '\\nDig Safely 811: ' + $('Attach Active Operator Route').first().json.dig_safely_811_status + '\\nTruck Access: ' + $('Attach Active Operator Route').first().json.truck_access + '\\nWinter Heated Water: ' + ($('Attach Active Operator Route').first().json.winter_heated_water ? 'Yes' : 'No') }}"
+      },
+      "id": "node-email-priority-b",
+      "name": "Email: Operator Standard Quote Queue",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1680, 420]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, lead_id: $('Attach Active Operator Route').first().json.ticket_id, urgency_tier: $('Attach Active Operator Route').first().json.urgency_tier, assigned_operator: $('Attach Active Operator Route').first().json.assigned_operator }) }}"
+      },
+      "id": "node-respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1960, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: Dispatch Form": {
+      "main": [[{ "node": "Validate & Classify Lead", "type": "main", "index": 0 }]]
+    },
+    "Validate & Classify Lead": {
+      "main": [[{ "node": "SurrealDB: Lookup Active Operator", "type": "main", "index": 0 }]]
+    },
+    "SurrealDB: Lookup Active Operator": {
+      "main": [[{ "node": "Attach Active Operator Route", "type": "main", "index": 0 }]]
+    },
+    "Attach Active Operator Route": {
+      "main": [[{ "node": "SurrealDB: Insert Lead", "type": "main", "index": 0 }]]
+    },
+    "SurrealDB: Insert Lead": {
+      "main": [[{ "node": "IF: Priority A?", "type": "main", "index": 0 }]]
+    },
+    "IF: Priority A?": {
+      "main": [
+        [{ "node": "Twilio SMS: Operator Priority A Alert", "type": "main", "index": 0 }],
+        [{ "node": "Email: Operator Standard Quote Queue", "type": "main", "index": 0 }]
+      ]
+    },
+    "Twilio SMS: Operator Priority A Alert": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    },
+    "Email: Operator Standard Quote Queue": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,213 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { SITE, buildDispatchHref } from '@config/site';
+
+const dispatchHref = buildDispatchHref({ from: '/pricing-faq/' });
+
+const faqs = [
+  {
+    q: 'What are typical hydrovac hourly and day rates in Syracuse & Central NY?',
+    a: 'General Central NY B2B market orientation runs ~$225 to ~$350+/hr port-to-port (typically with a 4-hour minimum), or ~$1,800 to ~$3,200+ for flat half-day / full-day rates. Slurry disposal, winter heated-boiler charges, and long-haul travel are typically billed separately. Actual rates, minimums, fuel surcharges, and disposal fees are confirmed directly by the responding operator.',
+  },
+  {
+    q: 'How deep can a standard hydrovac truck excavate?',
+    a: 'Standard rigs reliably excavate 15–25 ft deep. With dig-tube extensions and high-CFM vacuum blowers, certain specialized rigs can reach up to 35–40 ft depending on soil density and water table conditions.',
+  },
+  {
+    q: 'How far can the truck park from the excavation point (hose reach)?',
+    a: 'Most hydrovac trucks carry 150 to 300+ ft of vacuum hose and high-pressure water line, allowing crews to stage on a road shoulder or commercial parking lot while reaching tight yards, alleys, or courtyard utilities.',
+  },
+  {
+    q: 'Is a Dig Safely NY (811) ticket required before hydrovac excavation?',
+    a: 'Yes. Dig Safely NY (811 / UDig NY) notification is required under New York law—with a minimum of 2 full working days’ notice for standard planned excavation, or official emergency ticket procedures for urgent utility breaks.',
+  },
+  {
+    q: 'How is hydrovac slurry disposal handled?',
+    a: 'Slurry offloading is typically handled one of two ways: (1) On-Site Dump at an approved jobsite laydown area or bermed dewatering pit, or (2) Off-Site Disposal hauled to an approved facility and billed by volume or flat load fee.',
+  },
+  {
+    q: 'Can we get a Certificate of Insurance (COI) and W-9 before mobilization?',
+    a: 'Yes. Responding independent hydrovac operators carry commercial general liability, commercial auto, and workers’ compensation insurance. Request the operator’s COI, additional insured endorsements, and W-9 directly before truck mobilization.',
+  },
+];
+
+const faqSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.a,
+      },
+    })),
+  },
+];
+
+const breadcrumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'Subcontractor Readiness & Pricing FAQ', href: '/pricing-faq/' },
+];
+---
+
+<BaseLayout
+  title="Hydrovac Readiness, Specs & Pricing FAQ | Syracuse, NY"
+  description="Direct answers for PMs and estimators: hydrovac hose reach, depth limits, slurry disposal, and typical Syracuse mobilization rates."
+  canonicalPath="/pricing-faq/"
+  breadcrumbs={breadcrumbs}
+  extraJsonLd={faqSchema}
+>
+  <section class="hero">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Subcontractor Readiness &amp; Pricing FAQ</span>
+      </nav>
+      <span class="eyebrow">For Estimators, PMs &amp; Field Superintendents</span>
+      <h1>Subcontractor Readiness &amp; Pricing FAQ</h1>
+      <p class="lead-copy" style="color: var(--slate-200);">
+        Straight technical benchmarks for Syracuse and Onondaga County hydrovac scheduling—covering
+        typical B2B rate structures, depth and hose limits, Dig Safely NY (811) compliance, and
+        slurry disposal planning.
+      </p>
+      <div class="cta-group">
+        <a href={dispatchHref} class="btn btn--primary">
+          Request Operator Rate &amp; Availability &rarr;
+        </a>
+        <a href={SITE.phoneHref} class="btn btn--secondary-dark">
+          Call/Text Dispatch: {SITE.phoneDisplay}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="spec-box spec-box--amber" style="margin-bottom: 2.25rem;">
+        <h2 style="font-size: 1.2rem; margin-bottom: 0.45rem;">Pricing Orientation Note</h2>
+        <p style="margin: 0; color: var(--slate-800);">
+          The ranges below reflect general Central NY B2B market orientation—not fixed quotes.
+          Actual rates, minimums, fuel surcharges, and disposal fees are confirmed directly by
+          the responding operator.
+        </p>
+      </div>
+
+      <div class="section-head">
+        <span class="eyebrow">Quick Spec Matrix</span>
+        <h2>Central NY Hydrovac Rates &amp; Equipment Benchmarks</h2>
+      </div>
+
+      <div class="spec-table-wrap">
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Typical CNY Benchmark</th>
+              <th>Estimator / Field Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Typical Hourly Rates</th>
+              <td class="mono-val">~$225 to ~$350+/hr</td>
+              <td>
+                Billed port-to-port, typically with a 4-hour minimum. Winter boiler surcharges,
+                disposal, and extended travel billed separately.
+              </td>
+            </tr>
+            <tr>
+              <th>Half-Day / Full-Day Flat</th>
+              <td class="mono-val">~$1,800 to ~$3,200+</td>
+              <td>
+                Common for multi-hole potholing runs, long slot trenches, or municipal day shifts.
+                Confirmed directly by the operator.
+              </td>
+            </tr>
+            <tr>
+              <th>Excavation Depth Reach</th>
+              <td class="mono-val">15–25 ft (up to 35–40 ft)</td>
+              <td>
+                Standard rigs reliably dig 15–25 ft; high-CFM trucks with extensions reach 35–40 ft.
+              </td>
+            </tr>
+            <tr>
+              <th>Remote Hose Reach</th>
+              <td class="mono-val">150 to 300+ ft</td>
+              <td>
+                Vacuum suction tube and pressurized water line reach tight alleys, courtyards, and
+                off-road easements from paved staging.
+              </td>
+            </tr>
+            <tr>
+              <th>Dig Safely NY (811)</th>
+              <td class="mono-val">2 full working days</td>
+              <td>
+                Required under NY law prior to standard excavation (or emergency ticket workflow for
+                active breaks).{' '}
+                <a href={SITE.digSafelyUrl} target="_blank" rel="noopener noreferrer">
+                  UDig NY 811 &rarr;
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <th>Slurry Disposal</th>
+              <td class="mono-val">On-Site Dump or Haul-Away</td>
+              <td>
+                (1) On-site dump at an approved laydown/bermed pit, or (2) Off-site disposal billed
+                by volume or flat load fee.
+              </td>
+            </tr>
+            <tr>
+              <th>Insurance / COI &amp; W-9</th>
+              <td class="mono-val">CGL, Auto &amp; Workers' Comp</td>
+              <td>
+                Independent responding operators carry commercial coverage; request COI and W-9
+                directly before mobilization.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--surface">
+    <div class="container container--narrow">
+      <div class="section-head">
+        <span class="eyebrow">Detailed Answers</span>
+        <h2>Frequently Asked Subcontractor Questions</h2>
+      </div>
+
+      <div class="faq-list">
+        {
+          faqs.map((item, idx) => (
+            <details class="faq-item" open={idx === 0}>
+              <summary>{item.q}</summary>
+              <div class="faq-item__body">
+                <p>{item.a}</p>
+              </div>
+            </details>
+          ))
+        }
+      </div>
+
+      <div class="cta-band" style="margin-top: 2.75rem;">
+        <div>
+          <h2>Ready to Lock In Local Crew Availability?</h2>
+          <p>
+            Submit your jobsite ZIP, target mobilization window, and 811 status to get connected
+            directly with an operator serving Syracuse and Onondaga County.
+          </p>
+        </div>
+        <div class="cta-group" style="margin-top: 0;">
+          <a href={dispatchHref} class="btn btn--primary">
+            Open Fast Dispatch Form &rarr;
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

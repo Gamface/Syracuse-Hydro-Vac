@@ -1,0 +1,230 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { CORE_SERVICES, SITE, buildDispatchHref } from '@config/site';
+
+interface ScopeDetail {
+  title: string;
+  detail: string;
+}
+
+interface Props {
+  seoTitle: string;
+  metaDescription: string;
+  canonicalPath: string;
+  breadcrumbLabel: string;
+  eyebrow: string;
+  h1: string;
+  subheadline: string;
+  primaryCtaLabel: string;
+  secondaryCtaPrefix?: string;
+  scopeKey: string;
+  winterDefault?: boolean;
+  heroImage: string;
+  heroImageAlt: string;
+  heroCaptionLabel: string;
+  heroCaptionValue: string;
+  narrativeTitle: string;
+  narrativeBody: string;
+  scopesHeading: string;
+  scopes: ScopeDetail[];
+  checklistTitle: string;
+  checklistTone?: 'blue' | 'amber';
+  checklistIntro?: string;
+  checklistItems: string[];
+}
+
+const {
+  seoTitle,
+  metaDescription,
+  canonicalPath,
+  breadcrumbLabel,
+  eyebrow,
+  h1,
+  subheadline,
+  primaryCtaLabel,
+  secondaryCtaPrefix = 'Call/Text Dispatch',
+  scopeKey,
+  winterDefault = false,
+  heroImage,
+  heroImageAlt,
+  heroCaptionLabel,
+  heroCaptionValue,
+  narrativeTitle,
+  narrativeBody,
+  scopesHeading,
+  scopes,
+  checklistTitle,
+  checklistTone = 'blue',
+  checklistIntro,
+  checklistItems,
+} = Astro.props;
+
+const dispatchHref = buildDispatchHref({
+  scope: scopeKey,
+  from: canonicalPath,
+  winter: winterDefault,
+});
+
+const relatedServices = CORE_SERVICES.filter((s) => s.href !== canonicalPath);
+
+const breadcrumbs = [
+  { name: 'Home', href: '/' },
+  { name: breadcrumbLabel, href: canonicalPath },
+];
+
+const serviceSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: h1,
+    description: metaDescription,
+    url: new URL(canonicalPath, SITE.siteUrl).toString(),
+    areaServed: 'Syracuse & Onondaga County, NY',
+  },
+];
+---
+
+<BaseLayout
+  title={seoTitle}
+  description={metaDescription}
+  canonicalPath={canonicalPath}
+  breadcrumbs={breadcrumbs}
+  extraJsonLd={serviceSchema}
+  ogImage={heroImage}
+>
+  <section class="hero">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{breadcrumbLabel}</span>
+      </nav>
+
+      <div class="hero__grid">
+        <div>
+          <span class="eyebrow">{eyebrow}</span>
+          <h1>{h1}</h1>
+          <p class="lead-copy" style="color: var(--slate-200);">{subheadline}</p>
+
+          <div class="cta-group">
+            <a href={dispatchHref} class="btn btn--primary" id="service-primary-cta">
+              {primaryCtaLabel} &rarr;
+            </a>
+            <a
+              href={SITE.phoneHref}
+              class="btn btn--secondary-dark"
+              id="service-secondary-cta"
+            >
+              {secondaryCtaPrefix}: {SITE.phoneDisplay}
+            </a>
+          </div>
+          <p class="cta-note">
+            24/7 Central NY intake line — missed calls receive an automatic SMS check-in.
+          </p>
+        </div>
+
+        <figure class="hero__media" style="margin: 0;">
+          <img
+            src={heroImage}
+            alt={heroImageAlt}
+            width="960"
+            height="720"
+            loading="eager"
+          />
+          <figcaption class="hero__caption">
+            <span>{heroCaptionLabel}</span>
+            <strong>{heroCaptionValue}</strong>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container two-col-split">
+      <div>
+        <span class="eyebrow">Field Execution</span>
+        <h2>{narrativeTitle}</h2>
+        <p class="lead-copy" style="color: var(--slate-700);">{narrativeBody}</p>
+      </div>
+
+      <aside class:list={['spec-box', checklistTone === 'amber' && 'spec-box--amber']}>
+        <h3>{checklistTitle}</h3>
+        {checklistIntro && <p style="font-size: 0.94rem;">{checklistIntro}</p>}
+        <ul class="check-list">
+          {checklistItems.map((item) => <li>{item}</li>)}
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section section--surface">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Dispatch Scopes</span>
+        <h2>{scopesHeading}</h2>
+      </div>
+
+      <div class="scope-list">
+        {
+          scopes.map((item, idx) => (
+            <article class="scope-item">
+              <span class="scope-item__index">0{idx + 1} // SCOPE</span>
+              <h3>{item.title}</h3>
+              <p>{item.detail}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="cta-band">
+        <div>
+          <h2>Need a Hydrovac Truck on Site in Onondaga County?</h2>
+          <p>
+            Send your jobsite ZIP, Dig Safely NY (811) status, and target mobilization
+            window. Requests with active 811 tickets or 48-hour mobilization route as
+            Priority A.
+          </p>
+        </div>
+        <div class="cta-group" style="margin-top: 0;">
+          <a href={dispatchHref} class="btn btn--primary">
+            {primaryCtaLabel} &rarr;
+          </a>
+          <a href="/pricing-faq/" class="btn btn--secondary-dark">
+            Read Specs &amp; Pricing FAQ
+          </a>
+        </div>
+      </div>
+
+      <div style="margin-top: 3rem;">
+        <h2 style="font-size: 1.35rem; margin-bottom: 1.15rem;">
+          Other Central NY Hydrovac Scopes
+        </h2>
+        <div class="card-grid card-grid--3">
+          {
+            relatedServices.map((service) => (
+              <article class="service-card">
+                <div class="service-card__body">
+                  <span class="service-card__tag">{service.tag}</span>
+                  <h3 class="service-card__title">
+                    <a href={service.href}>{service.title}</a>
+                  </h3>
+                  <p class="service-card__desc">{service.description}</p>
+                  <div class="service-card__footer">
+                    <a href={service.href} class="service-card__link">
+                      View Scope Specs &rarr;
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

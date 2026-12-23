@@ -1,0 +1,595 @@
+---
+import { SITE } from '@config/site';
+---
+
+<div
+  class="dispatch-card"
+  id="dispatch-form-root"
+  data-webhook-url={SITE.webhookUrl}
+  data-source-domain={SITE.domain}
+  data-assigned-operator={SITE.defaultAssignedOperator}
+  data-phone-display={SITE.phoneDisplay}
+  data-phone-href={SITE.phoneHref}
+>
+  <div class="step-indicator" aria-label="Dispatch form progress">
+    <div class="step-pill" id="indicator-step-1" data-state="active">
+      <span class="step-pill__num">1</span>
+      <span>Jobsite &amp; Scope</span>
+    </div>
+    <div class="step-pill" id="indicator-step-2" data-state="pending">
+      <span class="step-pill__num">2</span>
+      <span>Access, Specs &amp; Contact</span>
+    </div>
+  </div>
+
+  <div id="dispatch-error-banner" class="form-alert form-alert--error" role="alert" hidden></div>
+
+  <form id="hydrovac-dispatch-form" novalidate>
+    <!-- Honeypot field to catch automated form spam -->
+    <div class="sr-only" aria-hidden="true">
+      <label for="company_website">Leave this blank</label>
+      <input type="text" id="company_website" name="_hp" tabindex="-1" autocomplete="off" />
+    </div>
+
+    <!-- Hidden attribution field populated from ?from= or same-origin referrer -->
+    <input type="hidden" id="source_page" name="source_page" value="/dispatch/" />
+
+    <!-- STEP 1: Jobsite & Scope -->
+    <div id="dispatch-step-1" class="form-grid">
+      <div class="field">
+        <label class="field__label" for="jobsite_location">
+          Jobsite Address or ZIP Code <span class="field__req">*</span>
+        </label>
+        <input
+          type="text"
+          id="jobsite_location"
+          name="jobsite_location"
+          class="field__input"
+          placeholder="e.g. 13202 or 400 S Salina St, Syracuse, NY 13202"
+          required
+          autocomplete="street-address"
+        />
+        <span class="field__hint">
+          Onondaga County &amp; Central NY ZIP codes route directly to local crews.
+        </span>
+      </div>
+
+      <fieldset style="border: 0; padding: 0; margin: 0;" class="field">
+        <legend class="field__label" style="margin-bottom: 0.45rem;">
+          Primary Scope <span class="field__req">*</span>
+        </legend>
+        <div class="radio-grid radio-grid--2">
+          <label class="radio-tile">
+            <input type="radio" name="service_scope" value="utility_potholing" required />
+            <span>
+              <span class="radio-tile__title">Utility Potholing / Daylighting</span>
+              <span class="radio-tile__sub">Pre-HDD, SUE Level A, gas/fiber verify</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="service_scope" value="slot_trenching" required />
+            <span>
+              <span class="radio-tile__title">Slot Trenching / Conduit Corridor</span>
+              <span class="radio-tile__sub">Narrow 6–12 in. right-of-way trenches</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="service_scope" value="winter_frozen_ground" required />
+            <span>
+              <span class="radio-tile__title">Winter / Frozen Ground Dig</span>
+              <span class="radio-tile__sub">Heated-water boiler rig for frost lines</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="service_scope" value="substation_pole_holes" required />
+            <span>
+              <span class="radio-tile__title">Substation / Pole Holes</span>
+              <span class="radio-tile__sub">Energized facilities, FR PPE, light poles</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="service_scope" value="catch_basin_cleaning" required />
+            <span>
+              <span class="radio-tile__title">Catch Basin / Storm Drain Cleaning</span>
+              <span class="radio-tile__sub">Municipal &amp; commercial stormwater cleanouts</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="service_scope" value="emergency_utility_break" required />
+            <span>
+              <span class="radio-tile__title">Emergency Utility Break</span>
+              <span class="radio-tile__sub">Water main break / Priority A dispatch</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="form-grid--2">
+        <div class="field">
+          <label class="field__label" for="target_mobilization">
+            Target Mobilization <span class="field__req">*</span>
+          </label>
+          <select id="target_mobilization" name="target_mobilization" class="field__select" required>
+            <option value="">Select mobilization window...</option>
+            <option value="emergency">Emergency / Today</option>
+            <option value="next_48_hours">Within 48 Hours</option>
+            <option value="this_week">This Week (3–7 Days)</option>
+            <option value="planning_bid">Planning / Bid Quote (8+ Days)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="dig_safely_811_status">
+            Dig Safely NY (811) Status <span class="field__req">*</span>
+          </label>
+          <select id="dig_safely_811_status" name="dig_safely_811_status" class="field__select" required>
+            <option value="">Select 811 ticket status...</option>
+            <option value="ticket_active">Active Ticket Ready</option>
+            <option value="pending_marks">Submitted / Pending Marks</option>
+            <option value="not_submitted">Not Submitted Yet</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <span class="field__hint">Step 1 of 2 — Takes under 45 seconds.</span>
+        <button type="button" class="btn btn--primary" id="btn-next-step">
+          Continue to Access &amp; Contact &rarr;
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Access, Specs & Contact -->
+    <div id="dispatch-step-2" class="form-grid" hidden>
+      <div class="field">
+        <label class="field__label" for="estimated_holes_or_lf">
+          Estimated Scope / Depth
+        </label>
+        <input
+          type="text"
+          id="estimated_holes_or_lf"
+          name="estimated_holes_or_lf"
+          class="field__input"
+          placeholder="e.g. 8 potholes, 6–8 ft depth, or 120 LF trench @ 8 in. wide"
+        />
+        <span class="field__hint">
+          Include approximate depth, surface (asphalt/turf), or slurry dump availability if known.
+        </span>
+      </div>
+
+      <div class="form-grid--2">
+        <div class="field">
+          <label class="field__label" for="truck_access">Truck Access</label>
+          <select id="truck_access" name="truck_access" class="field__select">
+            <option value="road_shoulder">Direct Road Shoulder / Lot</option>
+            <option value="tight_yard_alley">Tight Yard / Alley</option>
+            <option value="low_clearance_interior">Low Clearance / Interior</option>
+          </select>
+        </div>
+
+        <fieldset style="border: 0; padding: 0; margin: 0;" class="field">
+          <legend class="field__label" style="margin-bottom: 0.42rem;">
+            Winter Heated Water Needed?
+          </legend>
+          <div class="radio-grid radio-grid--2">
+            <label class="radio-tile">
+              <input type="radio" name="winter_heated_water" value="true" id="winter-yes" />
+              <span class="radio-tile__title">Yes (Heated Rig)</span>
+            </label>
+            <label class="radio-tile">
+              <input type="radio" name="winter_heated_water" value="false" id="winter-no" checked />
+              <span class="radio-tile__title">No / Standard</span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="form-grid--2">
+        <div class="field">
+          <label class="field__label" for="contact_name">
+            Your Name <span class="field__req">*</span>
+          </label>
+          <input
+            type="text"
+            id="contact_name"
+            name="contact_name"
+            class="field__input"
+            placeholder="e.g. Mike Kowalski"
+            required
+            autocomplete="name"
+          />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="company">
+            Company / Municipality <span class="field__req">*</span>
+          </label>
+          <input
+            type="text"
+            id="company"
+            name="company"
+            class="field__input"
+            placeholder="e.g. CNY Civil Contracting"
+            required
+            autocomplete="organization"
+          />
+        </div>
+      </div>
+
+      <div class="form-grid--2">
+        <div class="field">
+          <label class="field__label" for="phone">
+            Mobile Phone <span class="field__req">*</span>
+          </label>
+          <input
+            type="tel"
+            id="phone"
+            name="phone"
+            class="field__input"
+            placeholder="(315) 555-0192"
+            required
+            autocomplete="tel"
+          />
+          <span class="field__hint">Used for immediate crew availability text/call-back.</span>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="email">
+            Email Address <span style="font-weight: 400; color: var(--slate-500);">(Optional)</span>
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            class="field__input"
+            placeholder="pm@company.com"
+            autocomplete="email"
+          />
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn--secondary-light" id="btn-prev-step">
+          &larr; Back to Step 1
+        </button>
+        <button type="submit" class="btn btn--primary" id="btn-submit-dispatch">
+          Check Truck Availability Now &rarr;
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Confirmation State (Live OR Dry-Run Preview Mode) -->
+  <div id="dispatch-confirmation" hidden>
+    <div class="ticket-banner">
+      <div>
+        <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--slate-300);">
+          Dispatch Confirmation Ticket
+        </div>
+        <div class="ticket-banner__id" id="confirm-ticket-id">#SYR-TEST-1042</div>
+      </div>
+      <span class="tier-badge tier-badge--a" id="confirm-tier-badge">PRIORITY_A</span>
+    </div>
+
+    <div id="confirm-message-box" class="form-alert form-alert--success"></div>
+
+    <div id="confirm-dryrun-panel" hidden>
+      <p style="font-size: 0.88rem; color: var(--slate-700); margin-bottom: 0.5rem;">
+        <strong>Pre-Launch Dry-Run Mode:</strong> <code>PUBLIC_N8N_WEBHOOK_URL</code> is currently empty.
+        Below is the exact JSON webhook payload ready for n8n + SurrealDB:
+      </p>
+      <pre class="payload-preview" id="confirm-payload-json"></pre>
+    </div>
+
+    <div class="cta-group">
+      <a href={SITE.phoneHref} class="btn btn--primary">
+        Need Immediate Voice Confirmation? Call {SITE.phoneDisplay}
+      </a>
+      <button type="button" class="btn btn--secondary-light" id="btn-reset-dispatch">
+        Submit Another Request
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import {
+    buildDispatchPayload,
+    generateDryRunLeadId,
+    isValidServiceScope,
+    normalizeUsPhone,
+    sanitizeSourcePage,
+    type DigSafelyStatus,
+    type ServiceScope,
+    type TargetMobilization,
+    type TruckAccess,
+  } from '@lib/dispatch';
+
+  const root = document.getElementById('dispatch-form-root');
+  const form = document.getElementById('hydrovac-dispatch-form') as HTMLFormElement | null;
+  const step1El = document.getElementById('dispatch-step-1');
+  const step2El = document.getElementById('dispatch-step-2');
+  const ind1 = document.getElementById('indicator-step-1');
+  const ind2 = document.getElementById('indicator-step-2');
+  const errorBanner = document.getElementById('dispatch-error-banner');
+  const confirmationEl = document.getElementById('dispatch-confirmation');
+  const nextBtn = document.getElementById('btn-next-step');
+  const prevBtn = document.getElementById('btn-prev-step');
+  const submitBtn = document.getElementById('btn-submit-dispatch') as HTMLButtonElement | null;
+  const resetBtn = document.getElementById('btn-reset-dispatch');
+
+  if (root && form && step1El && step2El && ind1 && ind2 && errorBanner && confirmationEl) {
+    const webhookUrl = (root.dataset.webhookUrl || '').trim();
+    const sourceDomain = root.dataset.sourceDomain || 'syracusehydrovac.com';
+    const assignedOperator = root.dataset.assignedOperator || 'unassigned_trial';
+    const phoneDisplay = root.dataset.phoneDisplay || '(315) XXX-XXXX';
+
+    const showError = (msg: string) => {
+      errorBanner.textContent = msg;
+      errorBanner.hidden = false;
+      errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+
+    const clearError = () => {
+      errorBanner.textContent = '';
+      errorBanner.hidden = true;
+    };
+
+    const setStep = (step: 1 | 2) => {
+      clearError();
+      if (step === 1) {
+        step1El.hidden = false;
+        step2El.hidden = true;
+        ind1.dataset.state = 'active';
+        ind2.dataset.state = 'pending';
+      } else {
+        step1El.hidden = true;
+        step2El.hidden = false;
+        ind1.dataset.state = 'done';
+        ind2.dataset.state = 'active';
+      }
+    };
+
+    // Hydrate attribution (source_page) and query pre-selection (?scope= & ?winter=1)
+    const params = new URLSearchParams(window.location.search);
+    const sourceInput = document.getElementById('source_page') as HTMLInputElement | null;
+    if (sourceInput) {
+      let detectedSource = sanitizeSourcePage(params.get('from') || undefined);
+      if (!detectedSource && document.referrer) {
+        try {
+          const refUrl = new URL(document.referrer);
+          if (refUrl.origin === window.location.origin) {
+            detectedSource = sanitizeSourcePage(refUrl.pathname);
+          }
+        } catch {
+          // Ignore malformed referrer
+        }
+      }
+      sourceInput.value = detectedSource || '/dispatch/';
+    }
+
+    const scopeParam = params.get('scope');
+    if (isValidServiceScope(scopeParam)) {
+      const radio = form.querySelector<HTMLInputElement>(
+        `input[name="service_scope"][value="${scopeParam}"]`
+      );
+      if (radio) radio.checked = true;
+    }
+
+    const winterYes = document.getElementById('winter-yes') as HTMLInputElement | null;
+    if (params.get('winter') === '1' || scopeParam === 'winter_frozen_ground') {
+      if (winterYes) winterYes.checked = true;
+    }
+
+    // Automatically suggest heated water when user picks Winter / Frozen Ground Dig
+    form.querySelectorAll<HTMLInputElement>('input[name="service_scope"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (radio.value === 'winter_frozen_ground' && radio.checked && winterYes) {
+          winterYes.checked = true;
+        }
+      });
+    });
+
+    const validateStep1 = (): boolean => {
+      const locationEl = document.getElementById('jobsite_location') as HTMLInputElement;
+      const scopeEl = form.querySelector<HTMLInputElement>('input[name="service_scope"]:checked');
+      const mobEl = document.getElementById('target_mobilization') as HTMLSelectElement;
+      const digEl = document.getElementById('dig_safely_811_status') as HTMLSelectElement;
+
+      if (!locationEl.value.trim()) {
+        locationEl.focus();
+        showError('Please enter your jobsite address or 5-digit ZIP code.');
+        return false;
+      }
+      if (!scopeEl) {
+        showError('Please select a primary hydrovac scope.');
+        return false;
+      }
+      if (!mobEl.value) {
+        mobEl.focus();
+        showError('Please select your target mobilization window.');
+        return false;
+      }
+      if (!digEl.value) {
+        digEl.focus();
+        showError('Please select your Dig Safely NY (811) ticket status.');
+        return false;
+      }
+      return true;
+    };
+
+    nextBtn?.addEventListener('click', () => {
+      if (validateStep1()) {
+        setStep(2);
+      }
+    });
+
+    prevBtn?.addEventListener('click', () => setStep(1));
+
+    const renderConfirmation = (opts: {
+      ticketId: string;
+      urgencyTier: 'PRIORITY_A' | 'PRIORITY_B';
+      isDryRun: boolean;
+      payload: Record<string, unknown>;
+    }) => {
+      form.hidden = true;
+      confirmationEl.hidden = false;
+      ind1.dataset.state = 'done';
+      ind2.dataset.state = 'done';
+
+      const ticketEl = document.getElementById('confirm-ticket-id');
+      const badgeEl = document.getElementById('confirm-tier-badge');
+      const msgBox = document.getElementById('confirm-message-box');
+      const dryRunPanel = document.getElementById('confirm-dryrun-panel');
+      const payloadPre = document.getElementById('confirm-payload-json');
+
+      if (ticketEl) ticketEl.textContent = opts.ticketId;
+      if (badgeEl) {
+        badgeEl.textContent = opts.urgencyTier;
+        badgeEl.className = `tier-badge ${opts.urgencyTier === 'PRIORITY_A' ? 'tier-badge--a' : 'tier-badge--b'}`;
+      }
+
+      if (msgBox) {
+        msgBox.className = `form-alert ${opts.isDryRun ? 'form-alert--dryrun' : 'form-alert--success'}`;
+        msgBox.innerHTML =
+          opts.urgencyTier === 'PRIORITY_A'
+            ? `<strong>Priority A Dispatch Logged (${opts.ticketId}).</strong> High-urgency and active-811 requests route for immediate operator SMS &amp; call-back. For live site emergencies, call or text <strong>${phoneDisplay}</strong> directly.`
+            : `<strong>Standard Quote Queue Logged (${opts.ticketId}).</strong> Your jobsite specs have been queued for Central NY operator review and availability confirmation.`;
+      }
+
+      if (dryRunPanel && payloadPre) {
+        if (opts.isDryRun) {
+          dryRunPanel.hidden = false;
+          payloadPre.textContent = JSON.stringify(opts.payload, null, 2);
+        } else {
+          dryRunPanel.hidden = true;
+        }
+      }
+    };
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError();
+
+      if (!validateStep1()) {
+        setStep(1);
+        return;
+      }
+
+      const hp = (document.getElementById('company_website') as HTMLInputElement)?.value || '';
+      if (hp.trim().length > 0) {
+        return;
+      }
+
+      const nameEl = document.getElementById('contact_name') as HTMLInputElement;
+      const companyEl = document.getElementById('company') as HTMLInputElement;
+      const phoneEl = document.getElementById('phone') as HTMLInputElement;
+      const emailEl = document.getElementById('email') as HTMLInputElement;
+      const locationEl = document.getElementById('jobsite_location') as HTMLInputElement;
+      const estEl = document.getElementById('estimated_holes_or_lf') as HTMLInputElement;
+      const accessEl = document.getElementById('truck_access') as HTMLSelectElement;
+      const mobEl = document.getElementById('target_mobilization') as HTMLSelectElement;
+      const digEl = document.getElementById('dig_safely_811_status') as HTMLSelectElement;
+      const scopeEl = form.querySelector<HTMLInputElement>('input[name="service_scope"]:checked');
+      const winterEl = form.querySelector<HTMLInputElement>(
+        'input[name="winter_heated_water"]:checked'
+      );
+
+      if (!nameEl.value.trim()) {
+        nameEl.focus();
+        showError('Please enter your name.');
+        return;
+      }
+      if (!companyEl.value.trim()) {
+        companyEl.focus();
+        showError('Please enter your company or municipality name.');
+        return;
+      }
+      if (!normalizeUsPhone(phoneEl.value)) {
+        phoneEl.focus();
+        showError('Please enter a valid 10-digit US mobile phone number.');
+        return;
+      }
+
+      const payload = buildDispatchPayload(
+        {
+          contact_name: nameEl.value,
+          company: companyEl.value,
+          phone: phoneEl.value,
+          email: emailEl.value,
+          jobsite_location: locationEl.value,
+          dig_safely_811_status: digEl.value as DigSafelyStatus,
+          service_scope: (scopeEl?.value || 'utility_potholing') as ServiceScope,
+          estimated_holes_or_lf: estEl.value,
+          winter_heated_water: winterEl?.value === 'true',
+          truck_access: accessEl.value as TruckAccess,
+          target_mobilization: mobEl.value as TargetMobilization,
+          source_page: sourceInput?.value || '/dispatch/',
+        },
+        {
+          sourceDomain,
+          assignedOperator,
+        }
+      );
+
+      if (!webhookUrl) {
+        const dryRunTicket = generateDryRunLeadId();
+        renderConfirmation({
+          ticketId: dryRunTicket,
+          urgencyTier: payload.urgency_tier,
+          isDryRun: true,
+          payload: payload as unknown as Record<string, unknown>,
+        });
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Checking Crew Availability...';
+      }
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+          throw new Error(`Dispatch webhook responded with HTTP ${res.status}`);
+        }
+
+        let responseData: { lead_id?: string; urgency_tier?: 'PRIORITY_A' | 'PRIORITY_B' } = {};
+        try {
+          responseData = await res.json();
+        } catch {
+          // Allow plain 200 OK webhooks without JSON body
+        }
+
+        renderConfirmation({
+          ticketId: responseData.lead_id || generateDryRunLeadId().replace('TEST', 'LIVE'),
+          urgencyTier: responseData.urgency_tier || payload.urgency_tier,
+          isDryRun: false,
+          payload: payload as unknown as Record<string, unknown>,
+        });
+      } catch (err) {
+        console.error('Dispatch submission failed:', err);
+        showError(
+          `We couldn't reach the online dispatch queue right now. Please call or text ${phoneDisplay} directly for immediate truck availability.`
+        );
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Check Truck Availability Now →';
+        }
+      }
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      form.reset();
+      confirmationEl.hidden = true;
+      form.hidden = false;
+      setStep(1);
+    });
+  }
+</script>

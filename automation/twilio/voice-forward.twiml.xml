@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Syracuse Hydrovac — Twilio Local (315) Voice Forwarding TwiML
+  Host via Twilio TwiML Bin or webhook response.
+  Replace +1315XXXXXXX with the active exclusive operator's dispatch line
+  and https://your-n8n-host/webhook/syracuse-hydrovac-missed-call with your n8n URL.
+-->
+<Response>
+  <Dial
+    callerId="+13150000000"
+    record="record-from-answer-dual"
+    timeout="20"
+    action="https://your-n8n-host.example.com/webhook/syracuse-hydrovac-missed-call"
+    method="POST"
+  >
+    <Number>+1315XXXXXXX</Number>
+  </Dial>
+</Response>

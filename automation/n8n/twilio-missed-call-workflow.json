@@ -1,0 +1,125 @@
+{
+  "name": "Syracuse Hydrovac — Twilio Missed-Call SMS Text-Back",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "syracuse-hydrovac-missed-call",
+        "responseMode": "responseNode"
+      },
+      "id": "node-twilio-callback",
+      "name": "Webhook: Twilio Dial Action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst dialStatus = String(body.DialCallStatus || body.CallStatus || '').toLowerCase();\nconst missedStatuses = ['no-answer', 'busy', 'failed', 'canceled'];\nconst isMissed = missedStatuses.includes(dialStatus);\n\nreturn [{\n  json: {\n    call_sid: String(body.CallSid || ''),\n    from_number: String(body.From || ''),\n    to_number: String(body.To || ''),\n    forwarded_to: String(body.Called || $env.ACTIVE_OPERATOR_PHONE || ''),\n    call_status: String(body.CallStatus || ''),\n    dial_call_status: dialStatus,\n    dial_call_duration: Number(body.DialCallDuration || 0),\n    recording_url: String(body.RecordingUrl || ''),\n    is_missed: isMissed,\n    sms_body: 'Thanks for calling Syracuse Hydrovac Dispatch. Are you looking for truck availability on a jobsite in Central NY? Reply with your ZIP code, scope (potholing, slot trench, winter dig, or catch basin), and target date so we can check local crew availability.'\n  }\n}];"
+      },
+      "id": "node-parse-twilio",
+      "name": "Parse Twilio Call Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SURREALDB_URL + '/sql' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "surreal-ns", "value": "syracuse_hydrovac" },
+            { "name": "surreal-db", "value": "dispatch" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ 'UPSERT call_events CONTENT ' + JSON.stringify({ call_sid: $json.call_sid, from_number: $json.from_number, to_number: $json.to_number, forwarded_to: $json.forwarded_to, call_status: $json.call_status, dial_call_status: $json.dial_call_status, dial_call_duration: $json.dial_call_duration, recording_url: $json.recording_url, missed_call_sms_sent: $json.is_missed, assigned_operator: $env.ACTIVE_OPERATOR_SLUG || 'unassigned_trial' }) + ';' }}"
+      },
+      "id": "node-log-call",
+      "name": "SurrealDB: Log Call Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $('Parse Twilio Call Payload').first().json.is_missed }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "node-if-missed",
+      "name": "IF: Call Missed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
+        "to": "={{ $('Parse Twilio Call Payload').first().json.from_number }}",
+        "message": "={{ $('Parse Twilio Call Payload').first().json.sms_body }}"
+      },
+      "id": "node-send-missed-sms",
+      "name": "Twilio SMS: Missed-Call Text-Back",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [1180, 180]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/xml"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-twiml",
+      "name": "Respond TwiML OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1440, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: Twilio Dial Action": {
+      "main": [[{ "node": "Parse Twilio Call Payload", "type": "main", "index": 0 }]]
+    },
+    "Parse Twilio Call Payload": {
+      "main": [[{ "node": "SurrealDB: Log Call Event", "type": "main", "index": 0 }]]
+    },
+    "SurrealDB: Log Call Event": {
+      "main": [[{ "node": "IF: Call Missed?", "type": "main", "index": 0 }]]
+    },
+    "IF: Call Missed?": {
+      "main": [
+        [{ "node": "Twilio SMS: Missed-Call Text-Back", "type": "main", "index": 0 }],
+        [{ "node": "Respond TwiML OK", "type": "main", "index": 0 }]
+      ]
+    },
+    "Twilio SMS: Missed-Call Text-Back": {
+      "main": [[{ "node": "Respond TwiML OK", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

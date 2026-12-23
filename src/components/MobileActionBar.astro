@@ -1,0 +1,20 @@
+---
+import { SITE, buildDispatchHref } from '@config/site';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const normalizedPath = currentPath.endsWith('/') ? currentPath : `${currentPath}/`;
+const dispatchHref = buildDispatchHref({ from: normalizedPath });
+---
+
+<div class="mobile-action-bar" role="region" aria-label="Quick Dispatch Actions">
+  <a href={SITE.phoneHref} class="btn btn--secondary-dark" id="mobile-bar-call">
+    Call / Text 315
+  </a>
+  <a href={dispatchHref} class="btn btn--primary" id="mobile-bar-dispatch">
+    Request Truck &rarr;
+  </a>
+</div>

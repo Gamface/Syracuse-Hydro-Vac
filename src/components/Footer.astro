@@ -1,0 +1,84 @@
+---
+import { CORE_SERVICES, SITE, buildDispatchHref } from '@config/site';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const normalizedPath = currentPath.endsWith('/') ? currentPath : `${currentPath}/`;
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <h2>{SITE.brandName}</h2>
+        <p style="color: var(--slate-300); font-size: 0.94rem; max-width: 38ch;">
+          Independent B2B hydro excavation dispatch-request intake connecting civil,
+          utility, telecom, and municipal contractors with local Central NY hydrovac crews.
+        </p>
+        <p style="margin-top: 1rem;">
+          <a
+            href={SITE.phoneHref}
+            class="mono"
+            style="color: var(--amber-300); font-weight: 700; text-decoration: none;"
+          >
+            Dispatch Line: {SITE.phoneDisplay}
+          </a>
+        </p>
+      </div>
+
+      <div>
+        <h3>Hydrovac Scopes</h3>
+        <ul class="footer-links">
+          {
+            CORE_SERVICES.map((service) => (
+              <li>
+                <a href={service.href}>{service.title}</a>
+              </li>
+            ))
+          }
+          <li>
+            <a href="/pricing-faq/">Subcontractor Readiness &amp; Pricing FAQ</a>
+          </li>
+          <li>
+            <a href={buildDispatchHref({ from: normalizedPath })}>
+              Fast Hydrovac Dispatch Request
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <h3>Onondaga &amp; CNY Corridor</h3>
+        <p class="footer-towns">
+          Serving jobsites along I-81 and I-90 across {SITE.municipalities.join(', ')},
+          and surrounding Central New York communities.
+        </p>
+        <p style="margin-top: 0.9rem; font-size: 0.88rem; color: var(--slate-300);">
+          NY Underground Markout Compliance:{' '}
+          <a
+            href={SITE.digSafelyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style="color: var(--amber-300);"
+          >
+            Dig Safely NY / UDig NY (811)
+          </a>
+        </p>
+      </div>
+    </div>
+
+    <div class="footer-disclosure" role="note" aria-label="Independent Intake Notice">
+      <strong>Independent Intake Notice:</strong>{' '}
+      {SITE.footerDisclosure.replace(/^Independent Intake Notice:\s*/, '')}
+    </div>
+
+    <div class="footer-bottom">
+      <span>&copy; {year} {SITE.domain}</span>
+      <span>Syracuse &amp; Onondaga County, NY</span>
+    </div>
+  </div>
+</footer>

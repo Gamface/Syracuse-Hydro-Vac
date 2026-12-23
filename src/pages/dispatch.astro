@@ -1,0 +1,84 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import DispatchForm from '@components/DispatchForm.astro';
+import { SITE } from '@config/site';
+
+const breadcrumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'Fast Dispatch Request', href: '/dispatch/' },
+];
+---
+
+<BaseLayout
+  title="Fast Hydrovac Dispatch Request | Syracuse & Central NY"
+  description="Submit your jobsite ZIP, scope, Dig Safely NY (811) status, and target mobilization window to check local hydrovac truck availability across Syracuse and Central NY."
+  canonicalPath="/dispatch/"
+  breadcrumbs={breadcrumbs}
+>
+  <section class="hero" style="padding-block: clamp(2rem, 4vw, 3rem);">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Fast Dispatch Request</span>
+      </nav>
+      <span class="eyebrow">2-Step B2B Dispatch Intake</span>
+      <h1>Request Fast Hydrovac Dispatch</h1>
+      <p class="lead-copy" style="color: var(--slate-200);">
+        Provide your jobsite ZIP, primary scope, and Dig Safely NY (811) status below. Urgent
+        48-hour requests, active 811 tickets, and energized utility work trigger Priority A
+        operator alerts.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container dispatch-layout">
+      <DispatchForm />
+
+      <aside class="sidebar-stack" aria-label="Dispatch Routing Details">
+        <div class="sidebar-card sidebar-card--dark">
+          <span class="eyebrow" style="margin-bottom: 0.45rem;">24/7 Urgent Line</span>
+          <h3>Active Water Main or Live Utility Break?</h3>
+          <p style="font-size: 0.93rem;">
+            For immediate field emergencies across Syracuse and Onondaga County, call or text our
+            dispatch intake line directly. Missed calls receive an instant SMS check-in.
+          </p>
+          <a href={SITE.phoneHref} class="btn btn--primary btn--block" style="margin-top: 1rem;">
+            Call / Text {SITE.phoneDisplay}
+          </a>
+        </div>
+
+        <div class="sidebar-card">
+          <h3>How Requests Are Prioritized</h3>
+          <ul class="check-list" style="margin-top: 0.75rem; font-size: 0.92rem;">
+            <li>
+              <strong>Priority A (Immediate Alert):</strong> Emergency/Today or Within 48 Hours
+              mobilization, Active 811 ticket ready, or energized substation/gas/fiber scopes.
+            </li>
+            <li>
+              <strong>Priority B (Quote Queue):</strong> Scheduled 3–14+ days out, pending 811
+              markouts, or routine catch basin maintenance.
+            </li>
+          </ul>
+        </div>
+
+        <div class="sidebar-card">
+          <h3>Dig Safely NY (811) Reminder</h3>
+          <p style="font-size: 0.9rem;">
+            New York law requires an active 811 utility markout ticket (minimum 2 full working
+            days’ notice for standard planned digs, or emergency ticket procedures).
+          </p>
+          <p style="font-size: 0.9rem; margin-top: 0.65rem;">
+            <a href={SITE.digSafelyUrl} target="_blank" rel="noopener noreferrer">
+              Verify or submit at UDig NY (811) &rarr;
+            </a>
+          </p>
+          <p style="font-size: 0.9rem; margin-top: 0.5rem;">
+            <a href="/pricing-faq/">Review CNY rates, hose reach &amp; COI FAQ &rarr;</a>
+          </p>
+        </div>
+      </aside>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,135 @@
+---
+import '@styles/tokens.css';
+import '@styles/base.css';
+import '@styles/components.css';
+
+import Header from '@components/Header.astro';
+import Footer from '@components/Footer.astro';
+import MobileActionBar from '@components/MobileActionBar.astro';
+import { SITE } from '@config/site';
+
+interface BreadcrumbItem {
+  name: string;
+  href: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  breadcrumbs?: BreadcrumbItem[];
+  extraJsonLd?: Record<string, unknown>[];
+  ogImage?: string;
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description,
+  canonicalPath,
+  breadcrumbs = [],
+  extraJsonLd = [],
+  ogImage = '/images/hero-hydrovac.jpg',
+  noindex = false,
+} = Astro.props;
+
+const normalizedPath = canonicalPath.endsWith('/')
+  ? canonicalPath
+  : `${canonicalPath}/`;
+const canonicalUrl = new URL(normalizedPath, SITE.siteUrl).toString();
+const ogImageUrl = new URL(ogImage, SITE.siteUrl).toString();
+
+const baseSchemas: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE.brandName,
+    url: `${SITE.siteUrl}/`,
+    description: SITE.footerDisclosure,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: 'Syracuse Hydro Excavation Dispatch Intake',
+    serviceType: 'Hydro Excavation & Hydrovac Dispatch Request Routing',
+    provider: {
+      '@type': 'Organization',
+      name: SITE.brandName,
+      url: `${SITE.siteUrl}/`,
+      telephone: SITE.phoneE164,
+    },
+    areaServed: [
+      {
+        '@type': 'City',
+        name: 'Syracuse',
+      },
+      {
+        '@type': 'AdministrativeArea',
+        name: 'Onondaga County, NY',
+      },
+    ],
+  },
+];
+
+if (breadcrumbs.length > 0) {
+  baseSchemas.push({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumbs.map((crumb, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: crumb.name,
+      item: new URL(crumb.href, SITE.siteUrl).toString(),
+    })),
+  });
+}
+
+const allSchemas = [...baseSchemas, ...extraJsonLd];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.brandName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <!-- Industrial Typography (Barlow + IBM Plex Sans + IBM Plex Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    {
+      allSchemas.map((schema) => (
+        <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+      ))
+    }
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <Header currentPath={normalizedPath} />
+    <main id="main-content">
+      <slot />
+    </main>
+    <Footer currentPath={normalizedPath} />
+    <MobileActionBar currentPath={normalizedPath} />
+  </body>
+</html>

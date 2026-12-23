@@ -1,0 +1,243 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { CORE_SERVICES, SITE, buildDispatchHref } from '@config/site';
+
+const dispatchHref = buildDispatchHref({ from: '/' });
+---
+
+<BaseLayout
+  title="Syracuse Hydrovac Dispatch | Non-Destructive Hydro Excavation in Central NY"
+  description="Connect with local hydrovac crews for utility potholing, daylighting, slot trenching, and frozen-ground excavation across Syracuse and Onondaga County, NY."
+  canonicalPath="/"
+  ogImage="/images/hero-hydrovac.jpg"
+>
+  <section class="hero">
+    <div class="container hero__grid">
+      <div>
+        <span class="eyebrow">Syracuse &amp; Onondaga County B2B Hydrovac Intake</span>
+        <h1>Non-Destructive Hydro Excavation &amp; Hydrovac Dispatch Across Syracuse &amp; Central NY</h1>
+        <p class="lead-copy" style="color: var(--slate-200);">
+          Connect with local hydrovac crews for utility potholing, daylighting, slot trenching,
+          and frozen-ground excavation. Built for civil, telecom, utility, and municipal
+          contractors who need a truck on site without risking a mechanical strike.
+        </p>
+
+        <div class="cta-group">
+          <a href={dispatchHref} class="btn btn--primary" id="hero-dispatch-cta">
+            Request Fast Dispatch / Truck Availability &rarr;
+          </a>
+          <a href={SITE.phoneHref} class="btn btn--secondary-dark" id="hero-call-cta">
+            Call/Text Dispatch: {SITE.phoneDisplay}
+          </a>
+        </div>
+        <p class="cta-note">
+          24/7 intake line — missed calls receive an instant SMS check-in.
+        </p>
+      </div>
+
+      <figure class="hero__media" style="margin: 0;">
+        <img
+          src="/images/hero-hydrovac.jpg"
+          alt="Heavy-duty hydrovac vacuum excavation truck and utility crew safely daylighting underground infrastructure in Syracuse, NY"
+          width="1280"
+          height="720"
+          loading="eager"
+        />
+        <figcaption class="hero__caption">
+          <span>I-81 / I-90 CORRIDOR COVERAGE</span>
+          <strong>150–300+ FT HOSE REACH</strong>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <div class="trust-bar" aria-label="Operational Readiness Highlights">
+    <div class="container">
+      <ul class="trust-bar__list">
+        <li class="trust-bar__item">
+          <span class="trust-bar__dot" aria-hidden="true"></span>
+          Onondaga County &amp; I-81/I-90 Corridor
+        </li>
+        <li class="trust-bar__item">
+          <span class="trust-bar__dot" aria-hidden="true"></span>
+          Winter Heated-Water Capability
+        </li>
+        <li class="trust-bar__item">
+          <span class="trust-bar__dot" aria-hidden="true"></span>
+          Dig Safely NY (811) Coordinated
+        </li>
+        <li class="trust-bar__item">
+          <span class="trust-bar__dot" aria-hidden="true"></span>
+          Subcontractor-Ready
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Core Capabilities</span>
+        <h2>Precision Hydrovac Scopes for Civil, Utility &amp; Municipal Jobsites</h2>
+        <p class="lead-copy">
+          Every inquiry is matched to local Central NY operators equipped for tight urban
+          corridors, winter freeze cycles, and utility-grade site compliance.
+        </p>
+      </div>
+
+      <div class="card-grid card-grid--2">
+        {
+          CORE_SERVICES.map((service) => (
+            <article class="service-card">
+              <div class="service-card__media">
+                <img
+                  src={service.image}
+                  alt={service.imageAlt}
+                  width="960"
+                  height="540"
+                  loading="lazy"
+                />
+              </div>
+              <div class="service-card__body">
+                <span class="service-card__tag">{service.tag}</span>
+                <h3 class="service-card__title">
+                  <a href={service.href}>{service.title}</a>
+                </h3>
+                <p class="service-card__desc">{service.description}</p>
+                <div class="service-card__footer">
+                  <a href={service.href} class="service-card__link">
+                    View Scope Details &rarr;
+                  </a>
+                  <a
+                    href={buildDispatchHref({
+                      scope: service.scopeKey,
+                      from: '/',
+                      winter: service.scopeKey === 'winter_frozen_ground',
+                    })}
+                    class="mono"
+                    style="font-size: 0.82rem; font-weight: 600;"
+                  >
+                    Dispatch &rarr;
+                  </a>
+                </div>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--surface">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">How It Works</span>
+        <h2>Three Steps from Jobsite Spec to Truck Mobilization</h2>
+        <p>
+          Built for superintendents, project managers, and estimators who need straight answers
+          on availability without chasing dead dispatch lines.
+        </p>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-panel">
+          <span class="step-panel__num">01</span>
+          <h3>Send Jobsite Specs</h3>
+          <p>
+            Share your site address, utility/Dig Safely status, estimated scope, and target
+            mobilization date.
+          </p>
+        </article>
+
+        <article class="step-panel">
+          <span class="step-panel__num">02</span>
+          <h3>Local Crew Match</h3>
+          <p>
+            We route your request directly to an available hydrovac operator servicing Syracuse
+            and Central NY.
+          </p>
+        </article>
+
+        <article class="step-panel">
+          <span class="step-panel__num">03</span>
+          <h3>Confirm Rate &amp; Mobilize</h3>
+          <p>
+            Review equipment availability, minimum day/hourly rates, and slurry disposal terms
+            directly with the assigned operator.
+          </p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="two-col-split" style="align-items: center;">
+        <div>
+          <span class="eyebrow">Subcontractor Readiness</span>
+          <h2>Quick Estimator Reference Before You Dispatch</h2>
+          <p>
+            Need ballpark CNY port-to-port hourly ranges, standard excavation depths, vacuum hose
+            reach, Dig Safely NY (811) lead times, or slurry offloading expectations for your bid
+            or field packet?
+          </p>
+          <div class="cta-group">
+            <a href="/pricing-faq/" class="btn btn--secondary-light">
+              View Readiness &amp; Pricing FAQ &rarr;
+            </a>
+            <a href={dispatchHref} class="btn btn--primary">
+              Check Truck Availability &rarr;
+            </a>
+          </div>
+        </div>
+
+        <div class="spec-table-wrap">
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>Field Parameter</th>
+                <th>Typical CNY Rig Spec</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Standard Depth Reach</th>
+                <td class="mono-val">15–25 ft (up to 35–40 ft w/ extensions)</td>
+              </tr>
+              <tr>
+                <th>Vacuum &amp; Water Hose</th>
+                <td class="mono-val">150–300+ ft remote reach</td>
+              </tr>
+              <tr>
+                <th>Slot Trench Width</th>
+                <td class="mono-val">6–12 in. typical (or wider to spec)</td>
+              </tr>
+              <tr>
+                <th>NY 811 Notice</th>
+                <td class="mono-val">2 full working days (or emergency ticket)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cta-band" style="margin-top: 3.25rem;">
+        <div>
+          <h2>Active 811 Ticket or Mobilizing Within 48 Hours?</h2>
+          <p>
+            Submit your scope through the 2-step dispatch form for Priority A routing, or call
+            and text our 24/7 Central NY intake line directly.
+          </p>
+        </div>
+        <div class="cta-group" style="margin-top: 0;">
+          <a href={dispatchHref} class="btn btn--primary">
+            Request Fast Dispatch &rarr;
+          </a>
+          <a href={SITE.phoneHref} class="btn btn--secondary-dark">
+            Call/Text {SITE.phoneDisplay}
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
