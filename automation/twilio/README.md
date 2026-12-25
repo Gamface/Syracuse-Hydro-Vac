@@ -18,6 +18,6 @@ Follow these steps to wire the Syracuse `(315)` dispatch line before launching `
      - **Messaging:** Leave unconfigured.
 4. **Test a Missed Call:**
    - Call the number and let it ring out. You should hear the voicemail prompt and get an ntfy alert, then a second alert after you leave a message.
-   - If recordings require a login (Twilio Console → **Voice → Settings**), voicemail links in alerts ask for Twilio credentials. You can also listen in the Console.
+   - Twilio recording links require a login, so voicemail links in alerts ask for a Twilio API key SID and secret. You can also listen in the Console.
 5. **Update `.env` on the Website:**
    - Set `PUBLIC_DISPATCH_PHONE_DISPLAY` and `PUBLIC_DISPATCH_PHONE_E164` in `.env` and redeploy.

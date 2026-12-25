@@ -125,3 +125,44 @@ test('the webhook fails only when no operator alert was sent', () => {
   assert.deepEqual(confirm('PRIORITY_B', email), { push_sent: false, email_sent: true });
   assert.throws(() => confirm('PRIORITY_B', failed), /No operator alert/);
 });
+
+test('retention deletes only records older than 12 months', () => {
+  const retention = load('data-retention-workflow.json');
+  const run = (name, items, upstream = {}) => {
+    const { jsCode } = retention.nodes.find((n) => n.name === name).parameters;
+    const wrap = (list) => ({ first: () => ({ json: list[0] }), all: () => list.map((json) => ({ json })) });
+    return new Function('$input', '$', jsCode)(wrap(items), (n) => wrap([upstream[n]])).map((i) => i.json);
+  };
+  const [recordings, calls] = run('Compute Cutoff', [{}]);
+  const ageDays = (Date.now() - new Date(recordings.cutoff)) / 86400000;
+  assert.ok(ageDays > 364 && ageDays < 367, String(ageDays));
+  assert.deepEqual([recordings.kind, calls.kind], ['Recordings', 'Calls']);
+
+  const at = (offsetMs) => new Date(new Date(recordings.cutoff).getTime() + offsetMs).toUTCString();
+  const sid = (prefix, digit) => prefix + digit.repeat(32);
+  const picked = run(
+    'Pick Expired Records',
+    [
+      { recordings: [{ sid: sid('RE', '1'), date_created: at(-60000) }, { sid: sid('RE', '2'), date_created: at(60000) }, { sid: sid('RE', '3') }] },
+      { calls: [{ sid: sid('CA', '1'), start_time: at(-60000) }, { sid: '../x', start_time: at(-60000) }] },
+      { error: 'timeout' },
+    ],
+    { 'Compute Cutoff': recordings }
+  );
+  assert.deepEqual(picked, [
+    { kind: 'Recordings', sid: sid('RE', '1') },
+    { kind: 'Calls', sid: sid('CA', '1') },
+  ]);
+
+  const failures = (...items) => run('Find Failures', items);
+  assert.deepEqual(failures({ status: 'OK', result: [] }, { statusCode: 204 }, { statusCode: 404 }, { recordings: [] }), []);
+  assert.deepEqual(failures({ status: 'ERR', result: 'x' }, { statusCode: 401 }, { error: 'timeout' }), [{ failed: 3 }]);
+
+  const names = new Set(retention.nodes.map((n) => n.name));
+  for (const [from, { main }] of Object.entries(retention.connections)) {
+    for (const target of [from, ...main.flat().map((c) => c.node)]) assert.ok(names.has(target), target);
+  }
+  const months = retention.nodes.find((n) => n.name === 'Compute Cutoff').parameters.jsCode.match(/RETENTION_MONTHS = (\d+)/)[1];
+  const policy = fs.readFileSync(new URL('../src/pages/privacy.astro', import.meta.url), 'utf8');
+  assert.match(policy, new RegExp(`for ${months} months`));
+});
