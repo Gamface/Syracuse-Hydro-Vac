@@ -7,7 +7,7 @@ Follow these steps to wire the Syracuse `(315)` dispatch line before launching `
    - This stack sends no SMS, so A2P 10DLC registration is not needed. Twilio [forbids third-party lead generation messaging](https://help.twilio.com/articles/360045004974), so get its written approval before adding texts.
 2. **Create a TwiML Bin (Voice Forward + Recording):**
    - Paste [voice-forward.twiml.xml](./voice-forward.twiml.xml) into a Twilio TwiML Bin.
-   - Set `callerId` to your Twilio `(315)` number (or omit to pass through caller ID depending on carrier verification).
+   - `callerId` is left out on purpose, so the phone that rings shows the customer's number. To show your Twilio number instead, add `callerId="+1315..."` to `<Dial>`.
    - Replace `<Number>+1315XXXXXXX</Number>` with your intake line or the active 14-day exclusive trial operator's dispatch number.
    - Replace `action="https://your-n8n-host.example.com/webhook/syracuse-hydrovac-missed-call"` with your live n8n missed-call webhook URL.
    - Keep the `<Say>` recording notice ahead of `<Dial>`. Operators do not hear it, so get their agreement to being recorded in writing.
