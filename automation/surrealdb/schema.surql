@@ -42,8 +42,6 @@ DEFINE FIELD IF NOT EXISTS target_mobilization    ON leads TYPE string
   ASSERT $value INSIDE ['emergency', 'next_48_hours', 'this_week', 'planning_bid'];
 DEFINE FIELD IF NOT EXISTS urgency_tier           ON leads TYPE string
   ASSERT $value INSIDE ['PRIORITY_A', 'PRIORITY_B'];
--- Consent to texts from Syracuse Hydrovac only; created_at records when it was given
-DEFINE FIELD IF NOT EXISTS sms_consent            ON leads TYPE bool DEFAULT false;
 DEFINE FIELD IF NOT EXISTS assigned_operator      ON leads TYPE string DEFAULT 'unassigned_trial';
 DEFINE FIELD IF NOT EXISTS source_page            ON leads TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS status                 ON leads TYPE string DEFAULT 'new'
@@ -68,6 +66,8 @@ DEFINE FIELD IF NOT EXISTS company_name           ON operators TYPE string;
 DEFINE FIELD IF NOT EXISTS contact_name           ON operators TYPE string;
 DEFINE FIELD IF NOT EXISTS dispatch_phone         ON operators TYPE string;
 DEFINE FIELD IF NOT EXISTS dispatch_email         ON operators TYPE string;
+-- Private ntfy topic for Priority A push alerts; empty sends them to NTFY_OWNER_TOPIC
+DEFINE FIELD IF NOT EXISTS ntfy_topic             ON operators TYPE string DEFAULT '';
 DEFINE FIELD IF NOT EXISTS priority_scopes        ON operators TYPE array<string> DEFAULT [];
 DEFINE FIELD IF NOT EXISTS mode                   ON operators TYPE string DEFAULT 'trial'
   ASSERT $value INSIDE ['trial', 'exclusive_paid', 'paused'];
@@ -82,7 +82,7 @@ DEFINE INDEX IF NOT EXISTS idx_operators_slug     ON operators FIELDS slug UNIQU
 DEFINE INDEX IF NOT EXISTS idx_operators_active   ON operators FIELDS active;
 
 -- ----------------------------------------------------------------------------
--- 3. call_events: Inbound Twilio (315) call tracking, recording & missed SMS
+-- 3. call_events: Inbound Twilio (315) call tracking, recording & voicemail
 -- ----------------------------------------------------------------------------
 DEFINE TABLE IF NOT EXISTS call_events SCHEMAFULL;
 
@@ -94,7 +94,8 @@ DEFINE FIELD IF NOT EXISTS call_status            ON call_events TYPE string;
 DEFINE FIELD IF NOT EXISTS dial_call_status       ON call_events TYPE string DEFAULT '';
 DEFINE FIELD IF NOT EXISTS dial_call_duration     ON call_events TYPE int DEFAULT 0;
 DEFINE FIELD IF NOT EXISTS recording_url          ON call_events TYPE string DEFAULT '';
-DEFINE FIELD IF NOT EXISTS missed_call_sms_sent   ON call_events TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS is_missed              ON call_events TYPE bool DEFAULT false;
+DEFINE FIELD IF NOT EXISTS voicemail_url          ON call_events TYPE string DEFAULT '';
 DEFINE FIELD IF NOT EXISTS assigned_operator      ON call_events TYPE string DEFAULT 'unassigned_trial';
 DEFINE FIELD IF NOT EXISTS created_at             ON call_events TYPE datetime DEFAULT time::now();
 

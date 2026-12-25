@@ -28,11 +28,11 @@ test('active operator from SurrealDB is used, with fallback when lookup fails', 
   const lead = runCode(dispatch, VALIDATE, [{ body }]);
   const attach = (response) =>
     runCode(dispatch, 'Attach Active Operator Route', [response], { [VALIDATE]: lead }, {
-      FALLBACK_OPERATOR_PHONE: '+13155550100',
+      NTFY_OWNER_TOPIC: 'owner-topic',
     });
-  const row = { slug: 'acme', dispatch_phone: '+13155550111', dispatch_email: 'ops@acme.test' };
-  assert.equal(attach({ status: 'OK', result: [row] }).operator_phone, '+13155550111');
-  assert.equal(attach({ error: 'connection refused' }).operator_phone, '+13155550100');
+  const row = { slug: 'acme', dispatch_phone: '+13155550111', dispatch_email: 'ops@acme.test', ntfy_topic: 'acme-topic' };
+  assert.equal(attach({ status: 'OK', result: [row] }).operator_ntfy_topic, 'acme-topic');
+  assert.equal(attach({ error: 'connection refused' }).operator_ntfy_topic, 'owner-topic');
 });
 
 test('ticket IDs are unique and bad phone numbers are rejected', () => {
@@ -41,49 +41,87 @@ test('ticket IDs are unique and bad phone numbers are rejected', () => {
   assert.throws(() => runCode(dispatch, VALIDATE, [{ body: { ...body, phone: 'abc' } }]), /phone/);
 });
 
-test('missed calls are texted back only when the caller has a number', () => {
-  const missed = (From) =>
-    runCode(missedCall, 'Parse Twilio Call Payload', [{ body: { From, DialCallStatus: 'no-answer' } }]).is_missed;
-  assert.equal(missed('+13155550123'), true);
-  assert.equal(missed('anonymous'), false);
+// Evaluates an n8n "={{ ... }}" expression
+const evaluate = (expr, upstream, env = {}) =>
+  new Function('$', '$env', `return (${expr.slice(4, -3)})`)((n) => ({ first: () => ({ json: upstream[n] }) }), env);
+const param = (workflow, name, key) => workflow.nodes.find((n) => n.name === name).parameters[key];
+
+test('missed calls go to voicemail and alert the owner', () => {
+  const PARSE = 'Parse Twilio Call Payload';
+  const parse = (From, DialCallStatus) => runCode(missedCall, PARSE, [{ body: { From, DialCallStatus } }]);
+  const alert = (json) =>
+    JSON.parse(evaluate(param(missedCall, 'ntfy: Missed Call Alert', 'jsonBody'), { [PARSE]: json }, { NTFY_OWNER_TOPIC: 'owner' }));
+
+  const missed = parse('+13155550123', 'no-answer');
+  assert.equal(missed.is_missed, true);
+  assert.match(missed.twiml, /<Record action="syracuse-hydrovac-voicemail"/);
+  assert.equal(alert(missed).topic, 'owner');
+  assert.equal(alert(missed).click, 'tel:+13155550123');
+
+  const anonymous = parse('anonymous', 'busy');
+  assert.equal(anonymous.is_missed, true);
+  assert.equal(alert(anonymous).click, undefined);
+
+  const answered = parse('+13155550123', 'completed');
+  assert.equal(answered.is_missed, false);
+  assert.doesNotMatch(answered.twiml, /<Record/);
 });
 
-test('Priority A leads get an SMS and then the backup email', () => {
+test('voicemail alerts link only to Twilio recordings', () => {
+  const PARSE = 'Parse Voicemail';
+  const alert = (RecordingUrl) => {
+    const json = runCode(missedCall, PARSE, [{ body: { CallSid: 'CA1', From: '+13155550123', RecordingUrl, RecordingDuration: '14' } }]);
+    return JSON.parse(evaluate(param(missedCall, 'ntfy: Voicemail Alert', 'jsonBody'), { [PARSE]: json }, { NTFY_OWNER_TOPIC: 'owner' }));
+  };
+  const url = 'https://api.twilio.com/2010-04-01/Accounts/AC1/Recordings/RE1';
+  assert.equal(alert(url).click, url);
+  assert.match(alert(url).message, /14 second voicemail/);
+  assert.equal(alert('https://evil.test/x').click, undefined);
+});
+
+test('Priority A push alert goes to the operator topic with a tap-to-call link', () => {
+  const lead = runCode(dispatch, VALIDATE, [{ body }]);
+  const alert = JSON.parse(
+    evaluate(param(dispatch, 'ntfy: Operator Priority A Alert', 'jsonBody'), {
+      'Attach Active Operator Route': { ...lead, operator_ntfy_topic: 'acme-topic' },
+    })
+  );
+  assert.equal(alert.topic, 'acme-topic');
+  assert.equal(alert.click, 'tel:+13155550123');
+  assert.match(alert.message, /Test Co/);
+});
+
+test('Priority A leads get a push alert and then the email', () => {
   const next = (name, output = 0) => dispatch.connections[name].main[output].map((c) => c.node);
-  const SMS = 'Twilio SMS: Operator Priority A Alert';
+  const PUSH = 'ntfy: Operator Priority A Alert';
   const EMAIL = 'Email: Operator Lead Details';
-  assert.deepEqual(next('IF: Priority A?', 0), [SMS]);
+  assert.deepEqual(next('IF: Priority A?', 0), [PUSH]);
   assert.deepEqual(next('IF: Priority A?', 1), [EMAIL]);
-  assert.deepEqual(next(SMS), [EMAIL]);
-  for (const name of [SMS, EMAIL]) {
+  assert.deepEqual(next(PUSH), [EMAIL]);
+  for (const name of [PUSH, EMAIL]) {
     assert.equal(dispatch.nodes.find((n) => n.name === name).onError, 'continueRegularOutput');
   }
-  const names = new Set(dispatch.nodes.map((n) => n.name));
-  for (const [from, { main }] of Object.entries(dispatch.connections)) {
-    for (const target of [from, ...main.flat().map((c) => c.node)]) assert.ok(names.has(target), target);
+  for (const wf of [dispatch, missedCall]) {
+    const names = new Set(wf.nodes.map((n) => n.name));
+    for (const [from, { main }] of Object.entries(wf.connections)) {
+      for (const target of [from, ...main.flat().map((c) => c.node)]) assert.ok(names.has(target), target);
+    }
   }
 });
 
 test('the webhook fails only when no operator alert was sent', () => {
-  const confirm = (urgency_tier, email, sms) =>
+  const confirm = (urgency_tier, email, push) =>
     runCode(dispatch, 'Confirm Operator Alerted', [email], {
       'Attach Active Operator Route': { urgency_tier, ticket_id: '#SYR-TEST' },
-      ...(sms && { 'Twilio SMS: Operator Priority A Alert': sms }),
+      ...(push && { 'ntfy: Operator Priority A Alert': push }),
     });
   const failed = { error: 'failed' };
   const email = { messageId: '<1@test>' };
-  const sms = { sid: 'SM1' };
-  assert.deepEqual(confirm('PRIORITY_A', email, sms), { sms_sent: true, email_sent: true });
-  assert.deepEqual(confirm('PRIORITY_A', email, failed), { sms_sent: false, email_sent: true });
-  assert.deepEqual(confirm('PRIORITY_A', failed, sms), { sms_sent: true, email_sent: false });
+  const push = { id: 'n1' };
+  assert.deepEqual(confirm('PRIORITY_A', email, push), { push_sent: true, email_sent: true });
+  assert.deepEqual(confirm('PRIORITY_A', email, failed), { push_sent: false, email_sent: true });
+  assert.deepEqual(confirm('PRIORITY_A', failed, push), { push_sent: true, email_sent: false });
   assert.throws(() => confirm('PRIORITY_A', failed, failed), /No operator alert/);
-  assert.deepEqual(confirm('PRIORITY_B', email), { sms_sent: false, email_sent: true });
+  assert.deepEqual(confirm('PRIORITY_B', email), { push_sent: false, email_sent: true });
   assert.throws(() => confirm('PRIORITY_B', failed), /No operator alert/);
-});
-
-test('text consent is recorded only when explicitly given', () => {
-  const consent = (sms_consent) => runCode(dispatch, VALIDATE, [{ body: { ...body, sms_consent } }]).sms_consent;
-  assert.equal(consent(true), true);
-  assert.equal(consent(undefined), false);
-  assert.equal(consent('false'), false);
 });

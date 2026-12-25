@@ -36,7 +36,6 @@ export interface DispatchFormInput {
   winter_heated_water: boolean;
   truck_access: TruckAccess;
   target_mobilization: TargetMobilization;
-  sms_consent?: boolean;
   source_page?: string;
 }
 
@@ -56,8 +55,6 @@ export interface DispatchLeadPayload {
   truck_access: TruckAccess;
   target_mobilization: TargetMobilization;
   urgency_tier: UrgencyTier;
-  /** Agreed to texts from Syracuse Hydrovac only; does not extend to operators */
-  sms_consent: boolean;
   assigned_operator: string;
   source_page?: string;
 }
@@ -133,7 +130,7 @@ export function sanitizeSourcePage(raw?: string): string | undefined {
 }
 
 /**
- * Classifies a dispatch request into PRIORITY_A (immediate SMS + call alert)
+ * Classifies a dispatch request into PRIORITY_A (immediate push + email alert)
  * or PRIORITY_B (standard quote queue) using Section 3 blueprint routing rules.
  */
 export function classifyUrgencyTier(input: {
@@ -203,7 +200,6 @@ export function buildDispatchPayload(
     truck_access: input.truck_access,
     target_mobilization: input.target_mobilization,
     urgency_tier: urgencyTier,
-    sms_consent: input.sms_consent === true,
     assigned_operator: config.assignedOperator || 'unassigned_trial',
   };
 

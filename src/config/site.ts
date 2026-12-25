@@ -35,7 +35,6 @@ export const SITE = {
   phoneDisplay: rawPhoneDisplay,
   phoneE164: rawPhoneE164,
   phoneHref: `tel:${rawPhoneE164}`,
-  smsHref: `sms:${rawPhoneE164}`,
   isPhonePlaceholder:
     rawPhoneDisplay.includes('XXX') || rawPhoneE164 === '+13150000000',
   webhookUrl: rawWebhookUrl,

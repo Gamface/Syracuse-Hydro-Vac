@@ -1,5 +1,5 @@
 {
-  "name": "Syracuse Hydrovac — Twilio Missed-Call SMS Text-Back",
+  "name": "Syracuse Hydrovac — Twilio Missed-Call Voicemail & Alerts",
   "nodes": [
     {
       "parameters": {
@@ -15,13 +15,31 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst dialStatus = String(body.DialCallStatus || body.CallStatus || '').toLowerCase();\nconst missedStatuses = ['no-answer', 'busy', 'failed', 'canceled'];\n// Blocked or anonymous callers have no number to text back\nconst canText = /^\\+1\\d{10}$/.test(String(body.From || ''));\nconst isMissed = missedStatuses.includes(dialStatus) && canText;\n\nreturn [{\n  json: {\n    call_sid: String(body.CallSid || ''),\n    from_number: String(body.From || ''),\n    to_number: String(body.To || ''),\n    forwarded_to: String(body.Called || $env.ACTIVE_OPERATOR_PHONE || ''),\n    call_status: String(body.CallStatus || ''),\n    dial_call_status: dialStatus,\n    dial_call_duration: Number(body.DialCallDuration || 0),\n    recording_url: String(body.RecordingUrl || ''),\n    is_missed: isMissed,\n    sms_body: 'Thanks for calling Syracuse Hydrovac Dispatch. Are you looking for truck availability on a jobsite in Central NY? Reply with your ZIP code, scope (potholing, slot trench, winter dig, or catch basin), and target date so we can check local crew availability. Msg & data rates may apply. Reply STOP to opt out.'\n  }\n}];"
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst dialStatus = String(body.DialCallStatus || body.CallStatus || '').toLowerCase();\nconst isMissed = ['no-answer', 'busy', 'failed', 'canceled'].includes(dialStatus);\nconst from = String(body.From || '');\n\n// The relative action URL resolves to the voicemail webhook next to this one\nconst voicemail =\n  '<Say>Sorry we missed you. Please leave your name, number, jobsite ZIP code, and the work you need after the tone, and we will call you back.</Say>' +\n  '<Record action=\"syracuse-hydrovac-voicemail\" method=\"POST\" maxLength=\"120\" timeout=\"10\" playBeep=\"true\"/>';\n\nreturn [{\n  json: {\n    call_sid: String(body.CallSid || ''),\n    from_number: from,\n    // Blocked or anonymous callers have no number to call back\n    callback_number: /^\\+1\\d{10}$/.test(from) ? from : '',\n    to_number: String(body.To || ''),\n    forwarded_to: String(body.Called || $env.ACTIVE_OPERATOR_PHONE || ''),\n    call_status: String(body.CallStatus || ''),\n    dial_call_status: dialStatus,\n    dial_call_duration: Number(body.DialCallDuration || 0),\n    recording_url: String(body.RecordingUrl || ''),\n    is_missed: isMissed,\n    twiml: `<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response>${isMissed ? voicemail : ''}</Response>`\n  }\n}];"
       },
       "id": "node-parse-twilio",
       "name": "Parse Twilio Call Payload",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.twiml }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              { "name": "Content-Type", "value": "application/xml" }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-twiml",
+      "name": "Respond: Voicemail or Hang Up",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [700, 300]
     },
     {
       "parameters": {
@@ -40,25 +58,33 @@
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "text/plain",
-        "body": "={{ 'UPSERT call_events CONTENT ' + JSON.stringify({ call_sid: $json.call_sid, from_number: $json.from_number, to_number: $json.to_number, forwarded_to: $json.forwarded_to, call_status: $json.call_status, dial_call_status: $json.dial_call_status, dial_call_duration: $json.dial_call_duration, recording_url: $json.recording_url, missed_call_sms_sent: $json.is_missed, assigned_operator: $env.ACTIVE_OPERATOR_SLUG || 'unassigned_trial' }) + ';' }}"
+        "body": "={{ 'UPSERT call_events CONTENT ' + JSON.stringify({ call_sid: $('Parse Twilio Call Payload').first().json.call_sid, from_number: $('Parse Twilio Call Payload').first().json.from_number, to_number: $('Parse Twilio Call Payload').first().json.to_number, forwarded_to: $('Parse Twilio Call Payload').first().json.forwarded_to, call_status: $('Parse Twilio Call Payload').first().json.call_status, dial_call_status: $('Parse Twilio Call Payload').first().json.dial_call_status, dial_call_duration: $('Parse Twilio Call Payload').first().json.dial_call_duration, recording_url: $('Parse Twilio Call Payload').first().json.recording_url, is_missed: $('Parse Twilio Call Payload').first().json.is_missed, assigned_operator: $env.ACTIVE_OPERATOR_SLUG || 'unassigned_trial' }) + ';' }}"
       },
       "id": "node-log-call",
       "name": "SurrealDB: Log Call Event",
       "onError": "continueRegularOutput",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [700, 300]
+      "position": [940, 300]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
           "conditions": [
             {
               "id": "condition-1",
               "leftValue": "={{ $('Parse Twilio Call Payload').first().json.is_missed }}",
               "rightValue": "",
-              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
           ],
           "combinator": "and"
@@ -68,40 +94,113 @@
       "name": "IF: Call Missed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [940, 300]
+      "position": [1180, 300]
     },
     {
       "parameters": {
-        "from": "={{ $env.TWILIO_FROM_NUMBER }}",
-        "to": "={{ $('Parse Twilio Call Payload').first().json.from_number }}",
-        "message": "={{ $('Parse Twilio Call Payload').first().json.sms_body }}"
+        "method": "POST",
+        "url": "={{ $env.NTFY_URL }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ topic: $env.NTFY_OWNER_TOPIC, priority: 5, tags: ['telephone_receiver'], title: 'Missed dispatch call', message: $('Parse Twilio Call Payload').first().json.callback_number ? $('Parse Twilio Call Payload').first().json.callback_number + ' called and was not answered. Tap to call back.' : 'A caller with no caller ID was not answered. Check for a voicemail.', ...($('Parse Twilio Call Payload').first().json.callback_number ? { click: 'tel:' + $('Parse Twilio Call Payload').first().json.callback_number } : {}) }) }}",
+        "options": {
+          "timeout": 10000
+        }
       },
-      "id": "node-send-missed-sms",
-      "name": "Twilio SMS: Missed-Call Text-Back",
-      "type": "n8n-nodes-base.twilio",
-      "typeVersion": 1,
-      "position": [1180, 180]
+      "id": "node-ntfy-missed-call",
+      "name": "ntfy: Missed Call Alert",
+      "onError": "continueRegularOutput",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, 180]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "syracuse-hydrovac-voicemail",
+        "responseMode": "responseNode"
+      },
+      "id": "node-voicemail-callback",
+      "name": "Webhook: Twilio Voicemail",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 640]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst from = String(body.From || '');\nconst url = String(body.RecordingUrl || '');\n\nreturn [{\n  json: {\n    call_sid: String(body.CallSid || ''),\n    callback_number: /^\\+1\\d{10}$/.test(from) ? from : '',\n    // Only link to Twilio, since this webhook is public\n    voicemail_url: url.startsWith('https://api.twilio.com/') ? url : '',\n    voicemail_seconds: Number(body.RecordingDuration || 0)\n  }\n}];"
+      },
+      "id": "node-parse-voicemail",
+      "name": "Parse Voicemail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 640]
     },
     {
       "parameters": {
         "respondWith": "text",
-        "responseBody": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>",
+        "responseBody": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup/></Response>",
         "options": {
           "responseHeaders": {
             "entries": [
-              {
-                "name": "Content-Type",
-                "value": "application/xml"
-              }
+              { "name": "Content-Type", "value": "application/xml" }
             ]
           }
         }
       },
-      "id": "node-respond-twiml",
-      "name": "Respond TwiML OK",
+      "id": "node-respond-voicemail",
+      "name": "Respond: Voicemail Hang Up",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1440, 300]
+      "position": [700, 640]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SURREALDB_URL + '/sql' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "surreal-ns", "value": "syracuse_hydrovac" },
+            { "name": "surreal-db", "value": "dispatch" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ 'UPDATE call_events SET voicemail_url = ' + JSON.stringify($('Parse Voicemail').first().json.voicemail_url) + ' WHERE call_sid = ' + JSON.stringify($('Parse Voicemail').first().json.call_sid) + ';' }}"
+      },
+      "id": "node-save-voicemail",
+      "name": "SurrealDB: Save Voicemail",
+      "onError": "continueRegularOutput",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 640]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NTFY_URL }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ topic: $env.NTFY_OWNER_TOPIC, priority: 5, tags: ['mailbox_with_mail'], title: 'New dispatch voicemail', message: ($('Parse Voicemail').first().json.callback_number || 'Caller ID blocked') + ' left a ' + $('Parse Voicemail').first().json.voicemail_seconds + ' second voicemail.', ...($('Parse Voicemail').first().json.voicemail_url ? { click: $('Parse Voicemail').first().json.voicemail_url } : {}) }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "node-ntfy-voicemail",
+      "name": "ntfy: Voicemail Alert",
+      "onError": "continueRegularOutput",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 640]
     }
   ],
   "connections": {
@@ -109,19 +208,28 @@
       "main": [[{ "node": "Parse Twilio Call Payload", "type": "main", "index": 0 }]]
     },
     "Parse Twilio Call Payload": {
+      "main": [[{ "node": "Respond: Voicemail or Hang Up", "type": "main", "index": 0 }]]
+    },
+    "Respond: Voicemail or Hang Up": {
       "main": [[{ "node": "SurrealDB: Log Call Event", "type": "main", "index": 0 }]]
     },
     "SurrealDB: Log Call Event": {
       "main": [[{ "node": "IF: Call Missed?", "type": "main", "index": 0 }]]
     },
     "IF: Call Missed?": {
-      "main": [
-        [{ "node": "Twilio SMS: Missed-Call Text-Back", "type": "main", "index": 0 }],
-        [{ "node": "Respond TwiML OK", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "ntfy: Missed Call Alert", "type": "main", "index": 0 }]]
     },
-    "Twilio SMS: Missed-Call Text-Back": {
-      "main": [[{ "node": "Respond TwiML OK", "type": "main", "index": 0 }]]
+    "Webhook: Twilio Voicemail": {
+      "main": [[{ "node": "Parse Voicemail", "type": "main", "index": 0 }]]
+    },
+    "Parse Voicemail": {
+      "main": [[{ "node": "Respond: Voicemail Hang Up", "type": "main", "index": 0 }]]
+    },
+    "Respond: Voicemail Hang Up": {
+      "main": [[{ "node": "SurrealDB: Save Voicemail", "type": "main", "index": 0 }]]
+    },
+    "SurrealDB: Save Voicemail": {
+      "main": [[{ "node": "ntfy: Voicemail Alert", "type": "main", "index": 0 }]]
     }
   },
   "settings": {

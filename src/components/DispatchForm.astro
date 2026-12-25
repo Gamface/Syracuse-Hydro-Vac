@@ -219,7 +219,7 @@ import { SITE } from '@config/site';
       <div class="form-grid--2">
         <div class="field">
           <label class="field__label" for="phone">
-            Mobile Phone <span class="field__req">*</span>
+            Phone <span class="field__req">*</span>
           </label>
           <input
             type="tel"
@@ -249,19 +249,9 @@ import { SITE } from '@config/site';
       </div>
 
       <div class="field">
-        <label class="radio-tile" for="sms_consent">
-          <input type="checkbox" id="sms_consent" name="sms_consent" value="true" />
-          <span class="radio-tile__sub" style="margin-top: 0;">
-            <strong>Optional:</strong> I agree to receive text messages from {SITE.brandName} about
-            this request, such as job questions, availability, and scheduling, at the mobile number
-            above. Message frequency varies. Message and data rates may apply. Reply STOP to opt out
-            or HELP for help. Consent is not required to request or buy a service.
-          </span>
-        </label>
         <span class="field__hint">
           We send your request details to the operator handling your job. See our
-          <a href="/privacy/" target="_blank">Privacy Policy</a> and
-          <a href="/privacy/#text-messages" target="_blank">Text Message Terms</a>.
+          <a href="/privacy/" target="_blank">Privacy Policy</a>.
         </span>
       </div>
 
@@ -480,7 +470,7 @@ import { SITE } from '@config/site';
         msgBox.className = `form-alert ${opts.isDryRun ? 'form-alert--dryrun' : 'form-alert--success'}`;
         msgBox.innerHTML =
           opts.urgencyTier === 'PRIORITY_A'
-            ? `<strong>Priority A Dispatch Logged.</strong> High-urgency and active-811 requests route for immediate operator SMS &amp; call-back. For live site emergencies, call or text <strong>${phoneDisplay}</strong> directly.`
+            ? `<strong>Priority A Dispatch Logged.</strong> High-urgency and active-811 requests route for an immediate operator alert. For live site emergencies, call <strong>${phoneDisplay}</strong> directly.`
             : `<strong>Standard Quote Queue Logged.</strong> Your jobsite specs have been queued for Central NY operator review and availability confirmation.`;
       }
 
@@ -541,7 +531,7 @@ import { SITE } from '@config/site';
       }
       if (!normalizeUsPhone(phoneEl.value)) {
         phoneEl.focus();
-        showError('Please enter a valid 10-digit US mobile phone number.');
+        showError('Please enter a valid 10-digit US phone number.');
         return;
       }
       if (emailEl.value.trim() && !emailEl.checkValidity()) {
@@ -563,7 +553,6 @@ import { SITE } from '@config/site';
           winter_heated_water: winterEl?.value === 'true',
           truck_access: accessEl.value as TruckAccess,
           target_mobilization: mobEl.value as TargetMobilization,
-          sms_consent: (document.getElementById('sms_consent') as HTMLInputElement).checked,
           source_page: sourceInput?.value || '/dispatch/',
         },
         {
@@ -576,7 +565,7 @@ import { SITE } from '@config/site';
       const isLiveDomain = window.location.hostname.replace(/^www\./, '') === sourceDomain;
       if (!webhookUrl && isLiveDomain) {
         showError(
-          `Online dispatch is not available right now. Please call or text ${phoneDisplay} directly.`
+          `Online dispatch is not available right now. Please call ${phoneDisplay} directly.`
         );
         return;
       }
@@ -625,7 +614,7 @@ import { SITE } from '@config/site';
       } catch (err) {
         console.error('Dispatch submission failed:', err);
         showError(
-          `We couldn't reach the online dispatch queue right now. Please call or text ${phoneDisplay} directly for immediate truck availability.`
+          `We couldn't reach the online dispatch queue right now. Please call ${phoneDisplay} directly for immediate truck availability.`
         );
       } finally {
         if (submitBtn) {
