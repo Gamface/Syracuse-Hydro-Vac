@@ -10,6 +10,7 @@
       "id": "node-twilio-callback",
       "name": "Webhook: Twilio Dial Action",
       "type": "n8n-nodes-base.webhook",
+      "webhookId": "cc91db51-29e5-45ae-8307-ca532dcb8fec",
       "typeVersion": 2,
       "position": [220, 300]
     },
@@ -125,6 +126,7 @@
       "id": "node-voicemail-callback",
       "name": "Webhook: Twilio Voicemail",
       "type": "n8n-nodes-base.webhook",
+      "webhookId": "1da08ce0-d84a-45d1-aa1f-d8451bebddb8",
       "typeVersion": 2,
       "position": [220, 640]
     },

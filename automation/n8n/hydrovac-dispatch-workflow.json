@@ -13,6 +13,7 @@
       "id": "node-webhook-dispatch",
       "name": "Webhook: Dispatch Form",
       "type": "n8n-nodes-base.webhook",
+      "webhookId": "92b17166-9507-4b6f-94d2-14752a84d0ce",
       "typeVersion": 2,
       "position": [220, 300]
     },

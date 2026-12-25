@@ -9,6 +9,7 @@ This directory contains ready-to-import backend artifacts matching the exact JSO
 - `n8n/hydrovac-dispatch-workflow.json` — Main lead intake webhook: validates payload, enforces Priority A vs. Priority B rules server-side, looks up the active exclusive operator in SurrealDB, persists the lead, and alerts the operator: Priority A leads go out as an ntfy push alert plus an email, Priority B leads by email. If no alert can be sent, the webhook fails and the website asks the visitor to call.
 - `n8n/twilio-missed-call-workflow.json` — Twilio `<Dial action="...">` callback workflow that logs inbound calls to SurrealDB. When a call is missed, it plays a voicemail prompt and sends you an ntfy alert, then a second alert if the caller leaves a voicemail.
 - `n8n/data-retention-workflow.json` — Runs nightly and permanently deletes leads, call records, recordings, and voicemails older than 12 months from SurrealDB and Twilio. Sends you an ntfy alert if a step fails.
+- `server/` — Ready-to-run server package with n8n, SurrealDB, ntfy, and HTTPS. **Start with [server/README.md](./server/README.md).**
 - `twilio/voice-forward.twiml.xml` & `twilio/README.md` — Local `(315)` call forwarding + dual-channel recording configuration.
 
 ## Required n8n Environment Variables
@@ -51,14 +52,13 @@ It does not reach these copies, so handle them separately:
 
 To change the period, edit `RETENTION_MONTHS` in **Compute Cutoff**, the failure alert text, and the privacy policy together.
 
-## Quick Bootstrap
+## Setup
 
-1. Apply SurrealDB schema & default operator:
-   ```bash
-   surreal import --endpoint "$SURREALDB_URL" --username root --password "$SURREAL_PASS" \
-     --namespace syracuse_hydrovac --database dispatch automation/surrealdb/schema.surql
-   surreal import --endpoint "$SURREALDB_URL" --username root --password "$SURREAL_PASS" \
-     --namespace syracuse_hydrovac --database dispatch automation/surrealdb/seed.example.surql
-   ```
-2. Import all three JSON files from `automation/n8n/` into n8n, bind your SurrealDB HTTP Basic Auth, ntfy Header Auth, Twilio Basic Auth, and SMTP credentials, and activate all three workflows.
-3. Copy the production webhook URL from **Webhook: Dispatch Form** into `PUBLIC_N8N_WEBHOOK_URL` in your site deployment environment.
+Follow [server/README.md](./server/README.md). It applies the schema, imports the workflows, and attaches the database and ntfy credentials for you.
+
+To use an existing n8n and SurrealDB instead:
+
+1. Send `surrealdb/schema.surql` to SurrealDB's `/sql` endpoint. `surreal import` rejects it on SurrealDB 3.
+2. Set the variables above, plus `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, which n8n 2 needs before workflows can read them. Every workflow on that n8n can then read its environment variables.
+3. Import the three files from `n8n/`, select your credentials, and publish them.
+4. Copy the production URL from **Webhook: Dispatch Form** into `PUBLIC_N8N_WEBHOOK_URL`.

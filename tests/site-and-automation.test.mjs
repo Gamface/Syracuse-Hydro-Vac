@@ -28,6 +28,10 @@ test('Automation artifacts parse cleanly and align with blueprint schema', () =>
   for (const file of fs.readdirSync(path.join(ROOT, 'automation/n8n'))) {
     const wf = JSON.parse(fs.readFileSync(path.join(ROOT, 'automation/n8n', file), 'utf8'));
     assert.ok(!wf.nodes.some((n) => n.type === 'n8n-nodes-base.twilio'), `${file} sends SMS`);
+    // Without a webhookId, n8n registers the webhook at a different URL and every call gets a 404
+    for (const n of wf.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook')) {
+      assert.ok(n.webhookId, `${file}: "${n.name}" needs a webhookId`);
+    }
   }
 
   const schemaSql = fs.readFileSync(
