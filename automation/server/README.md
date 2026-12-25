@@ -43,6 +43,16 @@ Replace `SERVER_IP` below with your server's address.
    - TwiML Bin: `action="https://n8n.syracusehydrovac.com/webhook/syracuse-hydrovac-missed-call"`
 9. **Test it.** Submit an emergency request on the site, then call the number and let it ring out. Check for the email, the alerts, and the voicemail.
 
+## Sharing a server that already runs Traefik
+
+If ports 80 and 443 are already used by Traefik, add this line to `.env` before running `./setup.sh`:
+
+```
+COMPOSE_FILE=compose.yml:compose.traefik.yml
+```
+
+Caddy is then skipped, and Traefik handles the web addresses and certificates through container labels. Traefik itself needs no changes if it has a `websecure` entrypoint and a `letsencrypt` certificate resolver. Memory limits stop this stack from starving the other sites. Add the DNS records before running setup, so the certificates can be issued.
+
 ## Adding an operator
 
 Until you add an operator, leads go to `FALLBACK_OPERATOR_EMAIL` and your own ntfy topic. Give each operator a login that can read only their own topic:

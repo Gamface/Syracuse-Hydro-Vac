@@ -1,0 +1,35 @@
+# For a server that already runs Traefik on ports 80 and 443. Replaces Caddy.
+# Turn it on by adding this line to .env:
+#   COMPOSE_FILE=compose.yml:compose.traefik.yml
+# Expects a "websecure" entrypoint and a "letsencrypt" certificate resolver.
+services:
+  caddy:
+    profiles: [standalone]
+
+  n8n:
+    mem_limit: 1536m
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: syracuse-hydrovac_edge
+      # Only the website form and Twilio callbacks are public. The editor is not.
+      traefik.http.routers.hydrovac-hooks.rule: Host(`${N8N_DOMAIN}`) && (Path(`/webhook/syracuse-hydrovac-dispatch`) || Path(`/webhook/syracuse-hydrovac-missed-call`) || Path(`/webhook/syracuse-hydrovac-voicemail`))
+      traefik.http.routers.hydrovac-hooks.entrypoints: websecure
+      traefik.http.routers.hydrovac-hooks.tls.certresolver: letsencrypt
+      traefik.http.routers.hydrovac-hooks.middlewares: hydrovac-limit
+      traefik.http.middlewares.hydrovac-limit.buffering.maxRequestBodyBytes: "100000"
+      traefik.http.services.hydrovac-n8n.loadbalancer.server.port: "5678"
+      traefik.http.routers.hydrovac-hooks.service: hydrovac-n8n
+
+  surrealdb:
+    mem_limit: 768m
+
+  ntfy:
+    mem_limit: 256m
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: syracuse-hydrovac_edge
+      traefik.http.routers.hydrovac-ntfy.rule: Host(`${NTFY_DOMAIN}`)
+      traefik.http.routers.hydrovac-ntfy.entrypoints: websecure
+      traefik.http.routers.hydrovac-ntfy.tls.certresolver: letsencrypt
+      traefik.http.routers.hydrovac-ntfy.service: hydrovac-ntfy
+      traefik.http.services.hydrovac-ntfy.loadbalancer.server.port: "80"
