@@ -8,6 +8,7 @@ import {
   generateDryRunLeadId,
   normalizeUsPhone,
   sanitizeSourcePage,
+  sanitizeTicketId,
 } from '../src/lib/dispatch.ts';
 
 test('normalizeUsPhone converts 10- and 11-digit US numbers to E.164', () => {
@@ -22,6 +23,13 @@ test('extractZipCode extracts 5-digit ZIP from full address or bare ZIP', () => 
   assert.equal(extractZipCode('400 S Salina St, Syracuse, NY 13202'), '13202');
   assert.equal(extractZipCode('Cicero, NY 13039-1234'), '13039');
   assert.equal(extractZipCode('Syracuse Downtown'), '');
+  assert.equal(extractZipCode('12345 Main St, Syracuse, NY 13202'), '13202');
+});
+
+test('sanitizeTicketId rejects anything but a plain token', () => {
+  assert.equal(sanitizeTicketId('#SYR-1234'), '#SYR-1234');
+  assert.equal(sanitizeTicketId('<img src=x>'), '');
+  assert.equal(sanitizeTicketId(undefined), '');
 });
 
 test('sanitizeSourcePage enforces leading and trailing slash on internal paths', () => {

@@ -14,6 +14,7 @@ const EXPECTED_ROUTES = [
   '/substation-pole-holes-catch-basins/',
   '/pricing-faq/',
   '/dispatch/',
+  '/privacy/',
 ];
 
 test('Automation artifacts parse cleanly and align with blueprint schema', () => {
@@ -23,14 +24,15 @@ test('Automation artifacts parse cleanly and align with blueprint schema', () =>
   assert.ok(Array.isArray(dispatchWf.nodes) && dispatchWf.nodes.length >= 6);
   assert.ok(dispatchWf.connections && Object.keys(dispatchWf.connections).length >= 5);
 
-  const missedCallWf = JSON.parse(
-    fs.readFileSync(path.join(ROOT, 'automation/n8n/twilio-missed-call-workflow.json'), 'utf8')
-  );
-  const missedCallStr = JSON.stringify(missedCallWf);
-  assert.match(
-    missedCallStr,
-    /Thanks for calling Syracuse Hydrovac Dispatch\. Are you looking for truck availability on a jobsite in Central NY\?/
-  );
+  // Launch is voice, push and email only: no workflow may send SMS
+  for (const file of fs.readdirSync(path.join(ROOT, 'automation/n8n'))) {
+    const wf = JSON.parse(fs.readFileSync(path.join(ROOT, 'automation/n8n', file), 'utf8'));
+    assert.ok(!wf.nodes.some((n) => n.type === 'n8n-nodes-base.twilio'), `${file} sends SMS`);
+    // Without a webhookId, n8n registers the webhook at a different URL and every call gets a 404
+    for (const n of wf.nodes.filter((n) => n.type === 'n8n-nodes-base.webhook')) {
+      assert.ok(n.webhookId, `${file}: "${n.name}" needs a webhookId`);
+    }
+  }
 
   const schemaSql = fs.readFileSync(
     path.join(ROOT, 'automation/surrealdb/schema.surql'),
@@ -64,6 +66,7 @@ test('Automation artifacts parse cleanly and align with blueprint schema', () =>
     'utf8'
   );
   assert.match(twiml, /record="record-from-answer-dual"/);
+  assert.match(twiml, /<Say>[^<]*will be recorded[^<]*<\/Say>\s*<Dial/);
 });
 
 test('Built dist/ contains all 7 clean-URL pages, sitemap, robots.txt, and valid SEO/trailing-slash links', () => {
@@ -105,6 +108,9 @@ test('Built dist/ contains all 7 clean-URL pages, sitemap, robots.txt, and valid
 
     // Anti-doorway footer disclosure present on every page
     assert.match(html, /Independent Intake Notice:/, `Missing Independent Intake Notice on ${route}`);
+
+    // The site must not promise texting
+    assert.doesNotMatch(html, /\bSMS\b|sms_consent|call(?:\s*\/\s*|\s+or\s+|\s+and\s+)text/i, `Texting copy on ${route}`);
 
     // Valid JSON-LD script blocks
     const ldMatches = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];

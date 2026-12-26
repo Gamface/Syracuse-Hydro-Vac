@@ -1,0 +1,141 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import { SITE } from '@config/site';
+
+const legalName = SITE.legalName || '[LEGAL BUSINESS NAME]';
+const privacyEmail = SITE.privacyEmail || '[PRIVACY EMAIL]';
+const mailingAddress = SITE.mailingAddress || '[MAILING ADDRESS]';
+const effectiveDate = SITE.policyEffectiveDate || '[EFFECTIVE DATE]';
+const isDraft = !(
+  SITE.legalName &&
+  SITE.privacyEmail &&
+  SITE.mailingAddress &&
+  SITE.policyEffectiveDate
+);
+
+const breadcrumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'Privacy Policy', href: '/privacy/' },
+];
+---
+
+<BaseLayout
+  title="Privacy Policy | Syracuse Hydrovac"
+  description="How Syracuse Hydrovac collects, uses and shares dispatch request details and records calls, and the choices you have."
+  canonicalPath="/privacy/"
+  breadcrumbs={breadcrumbs}
+  noindex={isDraft}
+>
+  <section class="section">
+    <div class="container container--narrow legal-copy">
+      {
+        isDraft && (
+          <p class="form-alert form-alert--dryrun" id="policy-draft-notice">
+            <strong>Draft, not in effect.</strong> Business details in [BRACKETS] still need to be
+            filled in.
+          </p>
+        )
+      }
+
+      <h1>Privacy Policy</h1>
+      <p>Effective {effectiveDate}</p>
+      <p>
+        {SITE.brandName} is run by {legalName} (“we,” “us”). We take requests for hydro excavation
+        work and connect them with independent hydrovac operators. We do not own or operate
+        hydrovac trucks. This policy covers {SITE.domain} and our dispatch phone line.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li>
+          <strong>Dispatch requests:</strong> your name, company, phone number, email if you give
+          it, jobsite location, job details, 811 status, and the page of our site you came from.
+        </li>
+        <li>
+          <strong>Calls:</strong> your phone number, the time, length and outcome of the call, and
+          a recording if the call is answered or you leave a voicemail.
+        </li>
+        <li>
+          <strong>Technical data:</strong> companies that host our site and supply its fonts
+          (Google Fonts) receive your IP address and browser details when a page loads.
+        </li>
+      </ul>
+      <p>We do not currently use advertising or analytics cookies on this site.</p>
+
+      <h2>How we use it</h2>
+      <ul>
+        <li>To route your request to an operator and follow up on it</li>
+        <li>To return missed calls and voicemails</li>
+        <li>To review call quality, resolve disputes, and keep business records</li>
+        <li>To prevent spam and misuse, and to meet legal obligations</li>
+      </ul>
+
+      <h2>Who we share it with</h2>
+      <ul>
+        <li>
+          <strong>The hydrovac operator handling your request.</strong> We send them your contact
+          and job details so they can call or email you about availability and pricing. We may also
+          share a call recording or voicemail about your request. Operators may pay us to receive requests. They
+          are independent businesses with their own privacy practices.
+        </li>
+        <li>
+          <strong>Service providers</strong> that run our website, phone service,
+          automation, alerts, database, and email for us.
+        </li>
+        <li>
+          <strong>Others when required,</strong> such as to comply with the law, protect people or
+          property, or complete a sale of our business.
+        </li>
+      </ul>
+      <p>
+        We do not share your phone number with third parties or affiliates for their marketing or promotional purposes.
+      </p>
+
+      <h2 id="call-recording">Call recording</h2>
+      <p>
+        Calls to our dispatch line, including voicemails, are recorded. You will hear a notice before your call is
+        connected. If you do not want to be recorded, hang up and use our
+        <a href="/dispatch/">online request form</a> instead.
+      </p>
+
+      <h2 id="text-messages">Text messages</h2>
+      <p>
+        We do not send text messages, and our dispatch line is not set up to answer them. Please
+        call or use the online request form.
+      </p>
+
+      <h2>How long we keep it</h2>
+      <p>
+        We keep requests, call records, and recordings, including voicemails, for 12 months. After
+        that, they are automatically deleted from our database and phone system. Copies in email or
+        backups may take longer to clear, and we may keep a record longer if the law requires it.
+        You can ask us to delete yours sooner.
+      </p>
+
+      <h2>Your choices</h2>
+      <p>
+        You can ask to see, correct, or delete the information we hold about you by contacting us
+        below. We may need to confirm who you are, and may keep what the law requires. If we have
+        already sent your request to an operator, contact them about the copy they hold.
+      </p>
+
+      <h2>Security and children</h2>
+      <p>
+        We take reasonable steps to protect your information, but no system is completely secure.
+        This site is for businesses and municipalities and is not directed to children under 13.
+      </p>
+
+      <h2>Changes and contact</h2>
+      <p>
+        If we change this policy, we will post the new version here with a new effective date.
+        Questions or requests:
+      </p>
+      <p>
+        {legalName}<br />
+        {mailingAddress}<br />
+        {privacyEmail}<br />
+        <a href={SITE.phoneHref}>{SITE.phoneDisplay}</a>
+      </p>
+    </div>
+  </section>
+</BaseLayout>

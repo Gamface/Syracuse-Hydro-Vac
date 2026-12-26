@@ -1,0 +1,108 @@
+# Syracuse Hydrovac server: n8n + SurrealDB + ntfy behind Caddy (automatic HTTPS)
+# Run ./setup.sh instead of starting this by hand the first time. See README.md.
+name: syracuse-hydrovac
+
+services:
+  caddy:
+    image: caddy:2.11.3-alpine@sha256:86deaf5e3d3408a6ccec08fbb79989783dd26e206ae10bcf78a801dc8c9ab794
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      N8N_DOMAIN: ${N8N_DOMAIN:?set N8N_DOMAIN in .env}
+      NTFY_DOMAIN: ${NTFY_DOMAIN:?set NTFY_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    networks: [edge]
+
+  n8n:
+    image: n8nio/n8n:2.41.6@sha256:87e0bab2c93192e8dd885ff7b0697c22a1bd97489568a8c67cc140fd7dbb342d
+    restart: unless-stopped
+    # The editor is reachable only from the server itself, through an SSH tunnel
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_WEBHOOK_URL: https://${N8N_DOMAIN}/
+      N8N_EDITOR_BASE_URL: http://127.0.0.1:5679
+      N8N_PROXY_HOPS: "1"
+      # Safe only because Caddy does not expose the editor; the SSH tunnel encrypts it
+      N8N_SECURE_COOKIE: "false"
+      # The workflows read the settings below through $env. Keep passwords out of this list.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: America/New_York
+      TZ: America/New_York
+      # Execution history holds customer details, so clear it after 14 days
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"
+      SURREALDB_URL: http://surrealdb:8000
+      NTFY_URL: http://ntfy
+      NTFY_OWNER_TOPIC: ${NTFY_OWNER_TOPIC:-}
+      FALLBACK_OPERATOR_EMAIL: ${FALLBACK_OPERATOR_EMAIL:?set FALLBACK_OPERATOR_EMAIL in .env}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:?set SMTP_FROM_EMAIL in .env}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      ACTIVE_OPERATOR_SLUG: ${ACTIVE_OPERATOR_SLUG:-unassigned_trial}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ../n8n:/workflows:ro
+      - ./prepare-import.mjs:/prepare-import.mjs:ro
+      - ./apply-schema.mjs:/apply-schema.mjs:ro
+      - ../surrealdb/schema.surql:/schema.surql:ro
+    networks: [edge, data]
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  surrealdb:
+    image: surrealdb/surrealdb:v3.2.7
+    restart: unless-stopped
+    # The image's default user cannot write to a new Docker volume
+    user: root
+    command: start --log warn rocksdb:/data/dispatch.db
+    environment:
+      SURREAL_USER: root
+      SURREAL_PASS: ${SURREAL_PASS:-}
+    volumes:
+      - surreal_data:/data
+    # Internal network: not reachable from the internet, and cannot reach it
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://localhost:8000"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ntfy:
+    image: binwiederhier/ntfy:v2.39.0
+    restart: unless-stopped
+    command: serve
+    environment:
+      NTFY_BASE_URL: https://${NTFY_DOMAIN}
+      NTFY_AUTH_FILE: /var/lib/ntfy/auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_CACHE_DURATION: 72h
+      NTFY_BEHIND_PROXY: "true"
+      # Needed for instant iPhone alerts. ntfy.sh gets a wake-up signal, not the message.
+      NTFY_UPSTREAM_BASE_URL: https://ntfy.sh
+    volumes:
+      - ntfy_data:/var/lib/ntfy
+    networks: [edge]
+
+networks:
+  edge:
+  data:
+    internal: true
+
+volumes:
+  caddy_data:
+  n8n_data:
+  surreal_data:
+  ntfy_data:

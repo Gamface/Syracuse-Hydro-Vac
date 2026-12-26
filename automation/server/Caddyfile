@@ -1,0 +1,17 @@
+{$N8N_DOMAIN} {
+	# Only the website form and Twilio callbacks are public. The editor is not.
+	@webhooks path /webhook/syracuse-hydrovac-dispatch /webhook/syracuse-hydrovac-missed-call /webhook/syracuse-hydrovac-voicemail
+	handle @webhooks {
+		request_body {
+			max_size 100KB
+		}
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond 404
+	}
+}
+
+{$NTFY_DOMAIN} {
+	reverse_proxy ntfy:80
+}

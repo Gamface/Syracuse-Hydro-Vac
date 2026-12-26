@@ -34,7 +34,12 @@ PUBLIC_DISPATCH_PHONE_DISPLAY="(315) 555-0199"
 PUBLIC_DISPATCH_PHONE_E164="+13155550199"
 PUBLIC_N8N_WEBHOOK_URL="https://n8n.yourdomain.com/webhook/syracuse-hydrovac-dispatch"
 PUBLIC_ASSIGNED_OPERATOR="unassigned_trial"
+PUBLIC_LEGAL_BUSINESS_NAME=""
+PUBLIC_PRIVACY_EMAIL=""
+PUBLIC_MAILING_ADDRESS=""
+PUBLIC_POLICY_EFFECTIVE_DATE=""
 ```
 
+- **Privacy policy:** `/privacy/` shows a draft notice and is `noindex` until all four policy variables are set. Have it reviewed before setting them.
 - **Dry-Run Preview Mode:** When `PUBLIC_N8N_WEBHOOK_URL` is left empty, submitting `/dispatch/` validates all fields, calculates `PRIORITY_A` / `PRIORITY_B`, generates a test ticket (`#SYR-TEST-XXXX`), and prints the exact JSON webhook payload including `source_page` so you can verify UX and field mapping before turning n8n live.
 - **Automation Stack:** See [automation/README.md](./automation/README.md) for SurrealDB schema import, n8n workflow import, and Twilio `(315)` call-forwarding setup.

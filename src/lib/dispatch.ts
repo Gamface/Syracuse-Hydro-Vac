@@ -81,8 +81,9 @@ const HIGH_RISK_UTILITY_KEYWORDS =
  */
 export function extractZipCode(location: string): string {
   const trimmed = (location || '').trim();
-  const match = trimmed.match(/\b(\d{5})(?:-\d{4})?\b/);
-  return match ? match[1] : '';
+  // Use the last match: a 5-digit house number can precede the ZIP.
+  const matches = [...trimmed.matchAll(/\b(\d{5})(?:-\d{4})?\b/g)];
+  return matches.at(-1)?.[1] ?? '';
 }
 
 /**
@@ -129,7 +130,7 @@ export function sanitizeSourcePage(raw?: string): string | undefined {
 }
 
 /**
- * Classifies a dispatch request into PRIORITY_A (immediate SMS + call alert)
+ * Classifies a dispatch request into PRIORITY_A (immediate push + email alert)
  * or PRIORITY_B (standard quote queue) using Section 3 blueprint routing rules.
  */
 export function classifyUrgencyTier(input: {
@@ -208,6 +209,13 @@ export function buildDispatchPayload(
   }
 
   return payload;
+}
+
+/**
+ * Accepts a ticket ID from the webhook response only if it is a plain token safe to display.
+ */
+export function sanitizeTicketId(value: unknown): string {
+  return typeof value === 'string' && /^#?[\w-]{1,40}$/.test(value) ? value : '';
 }
 
 /**

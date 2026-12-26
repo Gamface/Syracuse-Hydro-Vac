@@ -16,7 +16,7 @@ const dispatchHref = buildDispatchHref({ from: normalizedPath });
       {SITE.serviceRegion}
     </span>
     <div class="site-topbar__meta">
-      <span>24/7 Dispatch Intake &amp; Missed-Call SMS Check-In</span>
+      <span>24/7 Dispatch Intake &amp; Voicemail</span>
       <a href={SITE.phoneHref} id="topbar-call-link">{SITE.phoneDisplay}</a>
     </div>
   </div>
@@ -51,7 +51,7 @@ const dispatchHref = buildDispatchHref({ from: normalizedPath });
         href={SITE.phoneHref}
         class="header-phone"
         id="header-call-link"
-        aria-label={`Call or text dispatch at ${SITE.phoneDisplay}`}
+        aria-label={`Call dispatch at ${SITE.phoneDisplay}`}
       >
         {SITE.phoneDisplay}
       </a>
@@ -101,7 +101,7 @@ const dispatchHref = buildDispatchHref({ from: normalizedPath });
         Request Fast Dispatch &rarr;
       </a>
       <a href={SITE.phoneHref} class="btn btn--secondary-dark btn--block">
-        Call/Text Dispatch: {SITE.phoneDisplay}
+        Call Dispatch: {SITE.phoneDisplay}
       </a>
     </div>
   </div>

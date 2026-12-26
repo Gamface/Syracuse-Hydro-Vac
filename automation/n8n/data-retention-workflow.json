@@ -1,0 +1,283 @@
+{
+  "name": "Syracuse Hydrovac — 12-Month Data Retention",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "20 3 * * *"
+            }
+          ]
+        }
+      },
+      "id": "node-retention-schedule",
+      "name": "Every Night",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep records for 12 months. Change it here and in src/pages/privacy.astro together.\nconst RETENTION_MONTHS = 12;\nconst cutoff = new Date();\ncutoff.setUTCMonth(cutoff.getUTCMonth() - RETENTION_MONTHS);\n\n// Twilio keeps recordings and its own call log separately, so both are cleared\nreturn [\n  { json: { cutoff: cutoff.toISOString(), kind: 'Recordings', date_filter: 'DateCreated<' } },\n  { json: { cutoff: cutoff.toISOString(), kind: 'Calls', date_filter: 'StartTime<' } }\n];"
+      },
+      "id": "node-retention-cutoff",
+      "name": "Compute Cutoff",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SURREALDB_URL + '/sql' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "surreal-ns",
+              "value": "syracuse_hydrovac"
+            },
+            {
+              "name": "surreal-db",
+              "value": "dispatch"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ 'DELETE leads WHERE created_at < d\"' + $json.cutoff + '\"; DELETE call_events WHERE created_at < d\"' + $json.cutoff + '\";' }}"
+      },
+      "id": "node-retention-surreal",
+      "name": "SurrealDB: Delete Expired Records",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        140
+      ],
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.twilio.com/2010-04-01/Accounts/' + $env.TWILIO_ACCOUNT_SID + '/' + $json.kind + '.json' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "={{ $json.date_filter }}",
+              "value": "={{ $json.cutoff.slice(0, 10) }}"
+            },
+            {
+              "name": "PageSize",
+              "value": "1000"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-retention-list",
+      "name": "Twilio: List Old Records",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Twilio filters by whole day, so check the exact time before deleting anything\nconst cutoff = new Date($('Compute Cutoff').first().json.cutoff);\nconst expired = (rows, kind, dateField, sidPattern) =>\n  (rows ?? [])\n    .filter((row) => sidPattern.test(row.sid) && new Date(row[dateField]) < cutoff)\n    .map((row) => ({ json: { kind, sid: row.sid } }));\n\nreturn $input.all().flatMap(({ json }) => [\n  ...expired(json.recordings, 'Recordings', 'date_created', /^RE[0-9a-f]{32}$/i),\n  ...expired(json.calls, 'Calls', 'start_time', /^CA[0-9a-f]{32}$/i)\n]);"
+      },
+      "id": "node-retention-pick",
+      "name": "Pick Expired Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ 'https://api.twilio.com/2010-04-01/Accounts/' + $env.TWILIO_ACCOUNT_SID + '/' + $json.kind + '/' + $json.sid + '.json' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 1000
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "node-retention-delete",
+      "name": "Twilio: Delete Record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs after each step. Returns nothing when the step worked, so no alert is sent.\n// SurrealDB reports a failed statement as status ERR inside an HTTP 200 response.\nconst failed = $input.all().flatMap((item) => item.json).filter((r) =>\n  r.error || r.status === 'ERR' || (r.statusCode >= 400 && r.statusCode !== 404)\n);\nreturn failed.length ? [{ json: { failed: failed.length } }] : [];"
+      },
+      "id": "node-retention-failures",
+      "name": "Find Failures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NTFY_URL }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ topic: $env.NTFY_OWNER_TOPIC, priority: 4, tags: ['warning'], title: 'Data cleanup failed', message: 'Some records older than 12 months were not deleted. It will try again tomorrow night. Check the data retention workflow in n8n.' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "node-retention-alert",
+      "name": "ntfy: Cleanup Failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1660,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every Night": {
+      "main": [
+        [
+          {
+            "node": "Compute Cutoff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Cutoff": {
+      "main": [
+        [
+          {
+            "node": "SurrealDB: Delete Expired Records",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Twilio: List Old Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SurrealDB: Delete Expired Records": {
+      "main": [
+        [
+          {
+            "node": "Find Failures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio: List Old Records": {
+      "main": [
+        [
+          {
+            "node": "Pick Expired Records",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find Failures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Expired Records": {
+      "main": [
+        [
+          {
+            "node": "Twilio: Delete Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio: Delete Record": {
+      "main": [
+        [
+          {
+            "node": "Find Failures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Failures": {
+      "main": [
+        [
+          {
+            "node": "ntfy: Cleanup Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  }
+}

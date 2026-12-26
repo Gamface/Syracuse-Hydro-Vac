@@ -6,8 +6,9 @@
   and https://your-n8n-host/webhook/syracuse-hydrovac-missed-call with your n8n URL.
 -->
 <Response>
+  <!-- Recording notice: must play before Dial, which starts the recording when answered -->
+  <Say>Thank you for calling Syracuse Hydrovac Dispatch. This call will be recorded, and may be shared with the hydrovac operator handling your request. If you do not want to be recorded, please hang up and use the request form at syracuse hydrovac dot com.</Say>
   <Dial
-    callerId="+13150000000"
     record="record-from-answer-dual"
     timeout="20"
     action="https://your-n8n-host.example.com/webhook/syracuse-hydrovac-missed-call"
